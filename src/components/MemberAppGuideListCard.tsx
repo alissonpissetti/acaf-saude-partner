@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import { IS_HEALTH_PORTAL } from '../config';
 import { enabledUnitPlans, memberAppGalleryPhotos, memberAppUnitLabel } from '../data/memberAppPreview';
 import type { GymUnit } from '../types';
 import './MemberAppGuideListCard.css';
@@ -45,7 +46,11 @@ export function MemberAppGuideListCard({
   const hood = unit.neighborhood?.trim() || memberAppUnitLabel(unit);
   const cityLabel = (unit.city ?? '').split('/')[0]?.trim() || unit.city || '';
   const unitLine =
-    unitCount > 1 ? `Unidade ${memberAppUnitLabel(unit)}` : null;
+    unitCount > 1
+      ? IS_HEALTH_PORTAL
+        ? `Atendimento ${memberAppUnitLabel(unit)}`
+        : `Unidade ${memberAppUnitLabel(unit)}`
+      : null;
 
   return (
     <article className="member-app-guide-card">
@@ -169,7 +174,9 @@ export function MemberAppGuideListCard({
                       <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm12 2h2v2h-2v-2zm-2 2h2v2h-2v-2zm2 2h2v2h-2v-2zm-2 2h2v2h-2v-2z" />
                     </svg>
                   </span>
-                  <div className="member-app-guide-price-label">Diária nesta unidade</div>
+                  <div className="member-app-guide-price-label">
+                    {IS_HEALTH_PORTAL ? 'Consulta neste atendimento' : 'Diária nesta unidade'}
+                  </div>
                 </div>
                 <div className="member-app-guide-price-value">
                   R$ {unit.dailyPassPrice.toFixed(2)}
@@ -194,11 +201,19 @@ export function MemberAppGuideListCard({
           </div>
         ) : (
           <p className="member-app-guide-pricing-empty muted">
-            Ative diária ou planos para exibir valores no card.
+            {IS_HEALTH_PORTAL
+              ? 'Ative consulta avulsa para exibir valores no card.'
+              : 'Ative diária ou planos para exibir valores no card.'}
           </p>
         )}
         <button type="button" className="member-app-guide-cta" onClick={onOpenNetwork}>
-          {unitCount > 1 ? `Ver rede · ${unitCount} unidades` : 'Ver rede'}
+          {unitCount > 1
+            ? IS_HEALTH_PORTAL
+              ? `Ver clínica · ${unitCount} atendimentos`
+              : `Ver rede · ${unitCount} unidades`
+            : IS_HEALTH_PORTAL
+              ? 'Ver clínica'
+              : 'Ver rede'}
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
             <path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z" />
           </svg>

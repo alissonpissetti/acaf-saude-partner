@@ -1,0 +1,79 @@
+.health-specialty-picker {
+  gap: 8px;
+}
+
+.health-specialty-hint {
+  margin: 0 0 4px;
+}
+
+.health-specialty-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.health-specialty-pill {
+  gap: 4px;
+}
+
+.health-specialty-pill-x {
+  font-size: 0.9em;
+  opacity: 0.85;
+}
+
+.health-specialty-combobox {
+  position: relative;
+}
+
+.health-specialty-combobox input {
+  width: 100%;
+}
+
+.health-specialty-suggestions {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgb(15 23 42 / 12%);
+}
+
+.health-specialty-suggestions li {
+  margin: 0;
+}
+
+.health-specialty-suggestions button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.health-specialty-suggestions button:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.health-specialty-suggestions-custom button {
+  color: var(--foreground-secondary);
+}
+
+.health-specialty-suggestions-custom strong {
+  color: var(--foreground);
+  font-weight: 600;
+}

@@ -13,22 +13,27 @@ import {
   DASH_CHART_COLORS,
 } from '../data/dashboardCharts';
 import { buildDashboardImpact, formatChangePercent } from '../data/dashboardImpact';
+import { IS_HEALTH_PORTAL } from '../config';
+import { dashboardPortalCopy } from '../data/portalCopy';
 import { scopeSummary } from '../data/unitScope';
 import { useDashboardStats, usePortal } from '../portalContext';
 import { formatBRL } from '../types';
 import './DashboardPage.css';
 
 function ChartLegend() {
+  const copy = dashboardPortalCopy;
   return (
     <div className="dash-chart-legend" aria-hidden="true">
       <span className="dash-chart-legend-item">
         <span className="dash-chart-legend-swatch" style={{ background: DASH_CHART_COLORS.daily }} />
-        Diárias
+        {copy.chartLegendConsultas}
       </span>
-      <span className="dash-chart-legend-item">
-        <span className="dash-chart-legend-swatch" style={{ background: DASH_CHART_COLORS.connect }} />
-        Planos
-      </span>
+      {!copy.hidePlanStats && 'chartLegendPlanos' in copy ? (
+        <span className="dash-chart-legend-item">
+          <span className="dash-chart-legend-swatch" style={{ background: DASH_CHART_COLORS.connect }} />
+          {copy.chartLegendPlanos}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -123,9 +128,14 @@ export function DashboardPage() {
                 em relação ao mês anterior.{' '}
               </>
             ) : null}
-            {impact.salesViaAppMonth} {impact.salesViaAppMonth === 1 ? 'diária vendida' : 'diárias vendidas'} e{' '}
-            {impact.activeConnectMembers}{' '}
-            {impact.activeConnectMembers === 1 ? 'assíduo com plano ativo' : 'assíduos com plano ativo'}.
+            {IS_HEALTH_PORTAL
+              ? impact.salesViaAppMonth > 0
+                ? dashboardPortalCopy.heroSalesLine(impact.salesViaAppMonth)
+                : dashboardPortalCopy.heroSalesEmpty
+              : dashboardPortalCopy.heroSalesLine(
+                  impact.salesViaAppMonth,
+                  impact.activeConnectMembers,
+                )}
           </p>
         </div>
         <div className="dash-hero-side">
@@ -148,11 +158,11 @@ export function DashboardPage() {
             <div className="dash-chart-card-head">
               <div>
                 <h3 className="dash-chart-card-title">Evolução da receita</h3>
-                <p className="dash-chart-card-sub">Últimos meses · diárias e planos empilhados</p>
+                <p className="dash-chart-card-sub">{dashboardPortalCopy.revenueTrendSub}</p>
               </div>
               <ChartLegend />
             </div>
-            <RevenueTrendChart data={revenueTrend} />
+            <RevenueTrendChart data={revenueTrend} hidePlanStack={IS_HEALTH_PORTAL} />
           </div>
           <div className="card dash-chart-card">
             <div className="dash-chart-card-head">
@@ -178,18 +188,24 @@ export function DashboardPage() {
             <div className="card dash-chart-card">
               <div className="dash-chart-card-head">
                 <div>
-                  <h3 className="dash-chart-card-title">Receita por unidade</h3>
-                  <p className="dash-chart-card-sub">Mês atual · {isAllUnits ? 'rede inteira' : 'comparativo da rede'}</p>
+                  <h3 className="dash-chart-card-title">
+                    {IS_HEALTH_PORTAL ? 'Receita por atendimento' : 'Receita por unidade'}
+                  </h3>
+                  <p className="dash-chart-card-sub">
+                    Mês atual · {isAllUnits ? (IS_HEALTH_PORTAL ? 'clínica inteira' : 'rede inteira') : 'comparativo'}
+                  </p>
                 </div>
                 <ChartLegend />
               </div>
-              <UnitRevenueChart data={unitCompare} />
+              <UnitRevenueChart data={unitCompare} hidePlanStack={IS_HEALTH_PORTAL} />
             </div>
           ) : (
             <div className="card dash-chart-card">
               <div className="dash-chart-card-head">
                 <div>
-                  <h3 className="dash-chart-card-title">Movimento na unidade</h3>
+                  <h3 className="dash-chart-card-title">
+                    {IS_HEALTH_PORTAL ? 'Movimento no atendimento' : 'Movimento na unidade'}
+                  </h3>
                   <p className="dash-chart-card-sub">Check-ins acumulados no mês</p>
                 </div>
               </div>
@@ -209,18 +225,24 @@ export function DashboardPage() {
           Por período de gestão
         </h2>
         <div className="dash-period-grid">
-          {impact.periods.map((p) => (
-            <div key={p.key} className="dash-period-card stat-card">
-              <span className="dash-period-label">{p.label}</span>
-              <div className="dash-period-value">{formatBRL(p.grossRevenue)}</div>
-              {p.changePercent !== null ? (
-                <span className={`dash-period-change ${p.changePercent >= 0 ? 'up' : 'down'}`}>
-                  {formatChangePercent(p.changePercent)} vs mês anterior
-                </span>
-              ) : null}
-              <p className="dash-period-detail">{p.detail}</p>
-            </div>
-          ))}
+          {impact.periods.map((p) => {
+            const detail =
+              IS_HEALTH_PORTAL && p.key === 'today'
+                ? dashboardPortalCopy.periodTodayDetail
+                : p.detail;
+            return (
+              <div key={p.key} className="dash-period-card stat-card">
+                <span className="dash-period-label">{p.label}</span>
+                <div className="dash-period-value">{formatBRL(p.grossRevenue)}</div>
+                {p.changePercent !== null ? (
+                  <span className={`dash-period-change ${p.changePercent >= 0 ? 'up' : 'down'}`}>
+                    {formatChangePercent(p.changePercent)} vs mês anterior
+                  </span>
+                ) : null}
+                <p className="dash-period-detail">{detail}</p>
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -237,48 +259,48 @@ export function DashboardPage() {
             <div className="value">{stats.receptionToday}</div>
             <div className="label">Check-ins hoje</div>
           </div>
-          <div className="stat-card">
-            <div className="value">{stats.primaryMembers}</div>
-            <div className="label">Assíduos com plano</div>
-          </div>
+          {!dashboardPortalCopy.hidePlanStats ? (
+            <div className="stat-card">
+              <div className="value">{stats.primaryMembers}</div>
+              <div className="label">
+                {'statPlanMembers' in dashboardPortalCopy
+                  ? dashboardPortalCopy.statPlanMembers
+                  : 'Assíduos com plano'}
+              </div>
+            </div>
+          ) : null}
           <div className="stat-card">
             <div className="value">{stats.dailyBuyers}</div>
-            <div className="label">Compradores diária</div>
+            <div className="label">{dashboardPortalCopy.statConsultaBuyers}</div>
           </div>
           <div className="stat-card">
             <div className="value">
-              {stats.dailyPassPrice != null ? formatBRL(stats.dailyPassPrice) : 'Por unidade'}
+              {stats.dailyPassPrice != null
+                ? formatBRL(stats.dailyPassPrice)
+                : IS_HEALTH_PORTAL
+                  ? 'Por atendimento'
+                  : 'Por unidade'}
             </div>
-            <div className="label">Preço da diária</div>
+            <div className="label">{IS_HEALTH_PORTAL ? 'Preço da consulta' : 'Preço da diária'}</div>
           </div>
           <div className="stat-card">
             <div className="value">
-              {stats.enabledTiers != null ? stats.enabledTiers : `${stats.unitCount} un.`}
+              {IS_HEALTH_PORTAL || stats.enabledTiers == null
+                ? IS_HEALTH_PORTAL
+                  ? `${stats.unitCount} atd.`
+                  : `${stats.unitCount} un.`
+                : stats.enabledTiers}
             </div>
             <div className="label">
-              {stats.enabledTiers != null ? 'Planos ativos' : 'Unidades na rede'}
+              {IS_HEALTH_PORTAL
+                ? 'Atendimentos na clínica'
+                : stats.enabledTiers != null
+                  ? 'Planos ativos'
+                  : 'Unidades na rede'}
             </div>
           </div>
         </div>
       </section>
-
-      <div className="card">
-        <h2 className="section-title">Atalhos</h2>
-        <ul className="dash-links">
-          <li>
-            <Link to="/unidades">Unidades · cadastro da rede</Link>
-          </li>
-          <li>
-            <Link to="/comercial/planos">Operação · Planos</Link>
-          </li>
-          <li>
-            <Link to="/check-in">Check-in em tempo real</Link>
-          </li>
-          <li>
-            <Link to="/financeiro/saques">Financeiro · Saques</Link>
-          </li>
-        </ul>
-      </div>
     </div>
   );
 }

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  acceptPartnerOnboardingTerms,
-  fetchPartnerOnboardingRenderedLegalTerms,
+  acceptHealthOnboardingTerms,
+  fetchHealthOnboardingRenderedLegalTerms,
   getPartnerUser,
   type PartnerOnboardingLegalTerms,
 } from '../../api/auth';
+import {
+  HEALTH_LEGAL_TERMS_COPY,
+  type HealthLegalTermsVariant,
+} from '../../data/healthLegalTerms';
 import {
   digitsOnly,
   formatCpfMask,
@@ -13,11 +17,13 @@ import {
 } from '../../data/brazilPersonInput';
 
 type Props = {
+  variant: HealthLegalTermsVariant;
   disabled?: boolean;
   onContinue: () => void;
 };
 
-export function PartnerOnboardingTermsStep({ disabled = false, onContinue }: Props) {
+export function PartnerOnboardingTermsStep({ variant, disabled = false, onContinue }: Props) {
+  const copy = HEALTH_LEGAL_TERMS_COPY[variant];
   const [terms, setTerms] = useState<PartnerOnboardingLegalTerms | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -34,7 +40,7 @@ export function PartnerOnboardingTermsStep({ disabled = false, onContinue }: Pro
     setLoading(true);
     setError(null);
     try {
-      const doc = await fetchPartnerOnboardingRenderedLegalTerms();
+      const doc = await fetchHealthOnboardingRenderedLegalTerms(variant);
       setTerms(doc);
       const sessionUser = getPartnerUser();
       if (sessionUser?.name) {
@@ -48,7 +54,7 @@ export function PartnerOnboardingTermsStep({ disabled = false, onContinue }: Pro
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [variant]);
 
   useEffect(() => {
     void load();
@@ -142,7 +148,7 @@ export function PartnerOnboardingTermsStep({ disabled = false, onContinue }: Pro
     setBusy(true);
     setError(null);
     try {
-      await acceptPartnerOnboardingTerms({
+      await acceptHealthOnboardingTerms(variant, {
         signedName: signedName.trim(),
         signedDocument: cpfDigits,
         signatureImageBase64: canvasToOptionalDataUrl(),
@@ -157,11 +163,8 @@ export function PartnerOnboardingTermsStep({ disabled = false, onContinue }: Pro
 
   return (
     <div className="onb-wizard-card onb-terms-card">
-      <h1 className="login-panel-title login-panel-title-onboarding">Minuta de parceria</h1>
-      <p className="login-panel-lead">
-        Leia o contrato personalizado da sua rede na <strong>Movly</strong>. A assinatura é obrigatória para
-        continuar o onboarding.
-      </p>
+      <h1 className="login-panel-title login-panel-title-onboarding">{copy.pageTitle}</h1>
+      <p className="login-panel-lead">{copy.lead}</p>
 
       {loading ? (
         <p className="login-panel-lead muted">Carregando minuta…</p>
@@ -253,7 +256,7 @@ export function PartnerOnboardingTermsStep({ disabled = false, onContinue }: Pro
             onChange={(ev) => setAcceptedCheckbox(ev.target.checked)}
             disabled={!scrolledToEnd || busy || disabled || loading}
           />
-          <span>Li integralmente a minuta e concordo com seus termos</span>
+          <span>{copy.checkbox}</span>
         </label>
         <button type="submit" className="btn btn-primary login-submit" disabled={!canSubmit || loading}>
           {busy ? 'Registrando assinatura…' : 'Assinar e continuar'}

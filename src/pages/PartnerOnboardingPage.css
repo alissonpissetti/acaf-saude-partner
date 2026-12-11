@@ -1,7 +1,7 @@
 /* Onboarding wizard — painel um pouco mais largo que o login padrão */
 
 .login-shell-onboarding-wizard {
-  grid-template-columns: minmax(400px, 580px) minmax(0, 1fr);
+  grid-template-columns: minmax(400px, 620px) minmax(0, 1fr);
 }
 
 /* Mobile: faixa compacta Movly (manual — lockup lima no gradiente) */
@@ -318,6 +318,25 @@
   border-top: 1px solid var(--border);
 }
 
+.onb-required-mark {
+  color: var(--error, #dc2626);
+  font-weight: 700;
+}
+
+.onb-clinic-self-attend--invalid {
+  padding: 12px;
+  margin-inline: -12px;
+  border-radius: var(--radius-sm);
+  outline: 1px solid rgba(220, 38, 38, 0.35);
+  outline-offset: 2px;
+  background: rgba(220, 38, 38, 0.04);
+}
+
+.onb-field-error {
+  margin: 10px 0 0;
+  font-size: 0.8125rem;
+}
+
 .login-shell-onboarding-wizard .login-panel-lead {
   margin-bottom: 20px;
 }
@@ -338,6 +357,49 @@
   text-underline-offset: 3px;
 }
 
+.onb-step-actions--with-back {
+  justify-content: flex-start;
+}
+
+.onb-step-actions--with-back .btn-ghost {
+  margin-right: auto;
+}
+
+/* Voltar + pular à esquerda; CTAs à direita — uma linha no painel do onboarding */
+.onb-step-actions--split-row {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+
+.onb-step-actions--split-row .onb-step-actions__cluster {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.onb-step-actions--split-row .onb-step-actions__cluster--end {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.onb-step-actions--split-row .btn-primary,
+.onb-step-actions--split-row .btn-secondary {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.onb-step-actions--split-row .btn-ghost {
+  margin-right: 0;
+  white-space: nowrap;
+}
+
 @media (min-width: 520px) {
   .onb-step-actions {
     flex-direction: row;
@@ -355,6 +417,11 @@
   .onb-step-actions .btn-secondary {
     width: auto;
     flex: 0 0 auto;
+  }
+
+  .onb-step-actions--split-row .btn-primary {
+    flex: 0 0 auto;
+    min-width: 0;
   }
 }
 

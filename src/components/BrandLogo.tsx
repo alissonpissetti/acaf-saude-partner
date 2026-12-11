@@ -1,12 +1,8 @@
 import type { CSSProperties } from 'react';
-import { brandLogoDimensions, BRAND_LOGO_SRC, type BrandLogoVariant } from './brandLogoPaths';
+import type { BrandLogoVariant } from './brandLogoPaths';
 import './BrandLogo.css';
 
 export type { BrandLogoVariant };
-
-/**
- * Lockup oficial extraído do manual `movly-by-acaf.app.pdf` (raster PNG em `public/branding`).
- */
 
 type BrandLogoProps = {
   height?: number;
@@ -16,25 +12,36 @@ type BrandLogoProps = {
   noFixedDimensions?: boolean;
 };
 
+function lockupTone(variant: BrandLogoVariant): 'light' | 'dark' {
+  if (variant === 'purple' || variant === 'black' || variant === 'lime') return 'dark';
+  return 'light';
+}
+
+/** Lockup tipográfico movly.saúde (este app é exclusivo da vertical saúde). */
 export function BrandLogo({
   height = 32,
   variant = 'purple',
   className,
   noFixedDimensions = false,
 }: BrandLogoProps) {
-  const src = BRAND_LOGO_SRC[variant];
-  const dims = brandLogoDimensions(variant, height);
+  const tone = lockupTone(variant);
+  const classes = [
+    'health-brand-lockup',
+    `health-brand-lockup--${tone}`,
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   const style: CSSProperties | undefined = noFixedDimensions
     ? undefined
-    : { width: dims.width, height: dims.height };
-
-  const classes = ['brand-logo', 'brand-logo--img', `brand-logo--${variant}`, className].filter(Boolean).join(' ');
-
-  const ariaLabel = 'movly. by ACAF';
+    : { fontSize: `${Math.max(18, Math.round(height * 0.48))}px` };
 
   return (
-    <span className={classes} role="img" aria-label={ariaLabel} style={style}>
-      <img className="brand-logo-img" src={src} alt="" width={dims.width} height={dims.height} decoding="async" />
+    <span className={classes} role="img" aria-label="movly.saúde" style={style}>
+      <span className="health-brand-movly">movly</span>
+      <span className="health-brand-dot">.</span>
+      <span className="health-brand-saude">saúde</span>
     </span>
   );
 }
@@ -47,25 +54,22 @@ type BrandMarkProps = {
   fg?: string;
 };
 
-export function BrandMark({ size = 40, tone = 'purple', className, bg, fg }: BrandMarkProps) {
-  const fontSize = Math.max(12, Math.round(size * 0.45));
+export function BrandMark({ size = 40, className }: BrandMarkProps) {
   const style: CSSProperties = {
     width: size,
     height: size,
-    fontSize,
-    ...(bg ? { background: bg } : {}),
-    ...(fg ? { color: fg } : {}),
   };
 
   return (
-    <div
-      className={['brand-mark', `brand-mark--${tone}`, className].filter(Boolean).join(' ')}
-      role="img"
-      aria-label="movly."
+    <img
+      src="/branding/movly-saude-app-icon.png"
+      alt="movly.saúde"
+      width={size}
+      height={size}
+      className={['brand-mark-img', className].filter(Boolean).join(' ')}
       style={style}
-    >
-      m
-    </div>
+      decoding="async"
+    />
   );
 }
 
@@ -75,11 +79,11 @@ export function BrandGradients() {
       <defs>
         <linearGradient id="movly-fill-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#89b4e0" />
-          <stop offset="1" stopColor="#b3cdeb" />
+          <stop offset="1" stopColor="#2350c8" />
         </linearGradient>
         <linearGradient id="movly-fill-purple" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#8254e4" />
-          <stop offset="1" stopColor="#7579e5" />
+          <stop offset="0" stopColor="#2350c8" />
+          <stop offset="1" stopColor="#0e2a66" />
         </linearGradient>
       </defs>
     </svg>

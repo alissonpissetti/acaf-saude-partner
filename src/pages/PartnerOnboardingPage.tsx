@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
-import { Modal } from '../components/Modal';
 import { PasswordInput } from '../components/PasswordInput';
 import { PartnerOnboardingStepper } from '../components/PartnerOnboardingStepper';
 import {
@@ -10,7 +9,7 @@ import {
   isPartnerOnboardingEmailExistsError,
   isPartnerOnboardingPhoneExistsError,
   fetchPartnerOnboardingPreview,
-  fetchPartnerOnboardingTermsAcceptance,
+  fetchHealthOnboardingTermsAcceptance,
   getPartnerToken,
 } from '../api/auth';
 import { apiHealth } from '../api/client';
@@ -32,16 +31,28 @@ import {
   isPartnerOnboardingWizardDone,
   markPartnerOnboardingWizardDone,
   readPartnerOnboardingStep1Draft,
+  readPartnerOnboardingWizardStepForToken,
   resolvePartnerOnboardingWizardStep,
   savePartnerOnboardingStep1Draft,
   savePartnerOnboardingWizardStep,
   clearPartnerOnboardingStep1Draft,
   clearPartnerOnboardingWizardProgress,
 } from '../data/partnerOnboardingWizard';
+import {
+  healthOnboardingSteps,
+  resolveHealthInviteTarget,
+  healthOnboardingStep1Lead,
+} from '../data/healthOnboarding';
+import { resolveHealthLegalTermsVariant } from '../data/healthLegalTerms';
+import type { PartnerOnboardingPreview } from '../api/auth';
 import { PartnerOnboardingCnpjRecovery } from './onboarding/PartnerOnboardingCnpjRecovery';
+import { PartnerOnboardingClinicManagerStep } from './onboarding/PartnerOnboardingClinicManagerStep';
+import { PartnerOnboardingInviteTeamStep } from './onboarding/PartnerOnboardingInviteTeamStep';
 import { PartnerOnboardingNetworkStep } from './onboarding/PartnerOnboardingNetworkStep';
+import { PartnerOnboardingProfessionalStep } from './onboarding/PartnerOnboardingProfessionalStep';
 import { PartnerOnboardingTermsStep } from './onboarding/PartnerOnboardingTermsStep';
 import { PartnerOnboardingUnitsStep } from './onboarding/PartnerOnboardingUnitsStep';
+import type { OnboardingStepPersistHandle } from './onboarding/onboardingStepPersist';
 import './LoginPage.css';
 import './PartnerOnboardingPage.css';
 
@@ -53,7 +64,7 @@ export function PartnerOnboardingPage() {
   const [step, setStepState] = useState<PartnerOnboardingWizardStep>(1);
   const stepHydrated = useRef(false);
   const draftHydrated = useRef(false);
-  const [preview, setPreview] = useState<{ networkId: string; networkName: string } | null>(null);
+  const [preview, setPreview] = useState<PartnerOnboardingPreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(Boolean(token));
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
@@ -64,10 +75,20 @@ export function PartnerOnboardingPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [reuseConfirmModalOpen, setReuseConfirmModalOpen] = useState(false);
-  const [reuseConfirmKind, setReuseConfirmKind] = useState<'email' | 'phone' | 'cpf'>('email');
+  const [maxStepReached, setMaxStepReached] = useState<PartnerOnboardingWizardStep>(2);
+
+  const clinicStepRef = useRef<OnboardingStepPersistHandle>(null);
+  const networkStepRef = useRef<OnboardingStepPersistHandle>(null);
+  const professionalStepRef = useRef<OnboardingStepPersistHandle>(null);
+  const unitsStepRef = useRef<OnboardingStepPersistHandle>(null);
 
   const networkLabel = preview?.networkName ?? state.networkName ?? 'sua rede';
+  const healthTarget = resolveHealthInviteTarget(preview);
+  const wizardSteps = healthOnboardingSteps(healthTarget);
+  const isHealthProfessionalFlow =
+    healthTarget === 'solo_professional' || healthTarget === 'clinic_professional';
+  const isHealthClinicManagerFlow = healthTarget === 'clinic_manager';
+  const healthLegalTermsVariant = resolveHealthLegalTermsVariant(healthTarget);
   const wizardDone = isPartnerOnboardingWizardDone();
   const sessionActive = Boolean(getPartnerToken() && state.loggedIn);
   const inviteUsed = isPartnerOnboardingInviteUsedMessage(previewError);
@@ -84,8 +105,53 @@ export function PartnerOnboardingPage() {
     (next: PartnerOnboardingWizardStep) => {
       setStepState(next);
       savePartnerOnboardingWizardStep(next, progressRefs());
+      setMaxStepReached((max) => (next > max ? next : max));
     },
     [progressRefs],
+  );
+
+  useEffect(() => {
+    if (!sessionActive || !token) return;
+    const stored = readPartnerOnboardingWizardStepForToken(token);
+    if (stored && stored >= 2) {
+      setMaxStepReached((max) => (stored > max ? stored : max));
+    }
+  }, [sessionActive, token]);
+
+  const persistStepBeforeLeave = useCallback(
+    async (advancing: boolean) => {
+      if (step === 3) {
+        const handle = isHealthClinicManagerFlow
+          ? clinicStepRef.current
+          : isHealthProfessionalFlow
+            ? professionalStepRef.current
+            : networkStepRef.current;
+        if (!handle) return true;
+        return handle.persistChanges({
+          requireAlsoAttends: advancing && isHealthClinicManagerFlow,
+          requireStrict: advancing && isHealthProfessionalFlow,
+        });
+      }
+      if (step === 4) {
+        return unitsStepRef.current?.persistChanges() ?? true;
+      }
+      return true;
+    },
+    [step, isHealthClinicManagerFlow, isHealthProfessionalFlow],
+  );
+
+  const goToWizardStep = useCallback(
+    async (target: PartnerOnboardingWizardStep) => {
+      if (!sessionActive || target === step || target < 2) return;
+      if (target > maxStepReached) return;
+      const advancing = target > step;
+      if (step === 3 || step === 4) {
+        const ok = await persistStepBeforeLeave(advancing);
+        if (!ok) return;
+      }
+      setStep(target);
+    },
+    [sessionActive, step, maxStepReached, persistStepBeforeLeave, setStep],
   );
 
   useEffect(() => {
@@ -105,7 +171,7 @@ export function PartnerOnboardingPage() {
           window.location.replace(`/login/equipe/${encodeURIComponent(token)}`);
           return;
         }
-        setPreview({ networkId: p.networkId, networkName: p.networkName });
+        setPreview(p);
         if (p.suggestedPartnerContactName) {
           setName((prev) => (prev.trim() ? prev : p.suggestedPartnerContactName ?? ''));
         }
@@ -174,7 +240,7 @@ export function PartnerOnboardingPage() {
     if (!sessionActive || previewLoading || loading) return;
 
     let cancelled = false;
-    void fetchPartnerOnboardingTermsAcceptance()
+    void fetchHealthOnboardingTermsAcceptance(healthLegalTermsVariant)
       .then((status) => {
         if (cancelled) return;
         if (status.required && !status.accepted && step > 2) {
@@ -186,7 +252,7 @@ export function PartnerOnboardingPage() {
     return () => {
       cancelled = true;
     };
-  }, [sessionActive, previewLoading, loading, step]);
+  }, [sessionActive, previewLoading, loading, step, healthLegalTermsVariant]);
 
   if (loading && getPartnerToken() && !sessionActive) {
     return (
@@ -202,7 +268,7 @@ export function PartnerOnboardingPage() {
 
   const finishWizard = async () => {
     try {
-      const status = await fetchPartnerOnboardingTermsAcceptance();
+      const status = await fetchHealthOnboardingTermsAcceptance(healthLegalTermsVariant);
       if (status.required && !status.accepted) {
         setStep(2);
         return;
@@ -260,7 +326,6 @@ export function PartnerOnboardingPage() {
         password,
         confirmUpdateExisting,
       });
-      setReuseConfirmModalOpen(false);
       await loginWithTokens(result);
       clearPartnerOnboardingStep1Draft(token);
       savePartnerOnboardingWizardStep(2, {
@@ -269,25 +334,17 @@ export function PartnerOnboardingPage() {
       });
       setStepState(2);
     } catch (e) {
-      if (!confirmUpdateExisting && isPartnerOnboardingEmailExistsError(e)) {
-        setReuseConfirmKind('email');
-        setFormError(null);
-        setReuseConfirmModalOpen(true);
+      const message = e instanceof Error ? e.message : '';
+      const duplicatePerson =
+        isPartnerOnboardingEmailExistsError(e) ||
+        isPartnerOnboardingPhoneExistsError(e) ||
+        isPartnerOnboardingCpfExistsError(e) ||
+        /já cadastrado/i.test(message);
+      if (!confirmUpdateExisting && duplicatePerson) {
+        await completeStep1(true);
         return;
       }
-      if (!confirmUpdateExisting && isPartnerOnboardingPhoneExistsError(e)) {
-        setReuseConfirmKind('phone');
-        setFormError(null);
-        setReuseConfirmModalOpen(true);
-        return;
-      }
-      if (!confirmUpdateExisting && isPartnerOnboardingCpfExistsError(e)) {
-        setReuseConfirmKind('cpf');
-        setFormError(null);
-        setReuseConfirmModalOpen(true);
-        return;
-      }
-      setFormError(e instanceof Error ? e.message : 'Não foi possível concluir.');
+      setFormError(message || 'Não foi possível concluir.');
     } finally {
       setBusy(false);
     }
@@ -321,40 +378,44 @@ export function PartnerOnboardingPage() {
 
   const loginReturn =
     token != null
-      ? `/login?next=${encodeURIComponent(`/login/onboarding/${token}`)}`
+      ? `/login?next=${encodeURIComponent(`/onboarding/${token}`)}`
       : '/login';
 
   const showCnpjRecovery = !token && !sessionActive;
 
   return (
-    <div className="login-shell login-shell-onboarding-wizard">
+    <div className="login-shell login-shell-onboarding-wizard login-shell-saude">
       <div className="onb-mobile-brand-bar movly-grain" aria-hidden="true">
         <BrandLogo
-          variant="gradient"
+          variant="white"
           className="onb-mobile-brand-lockup"
           noFixedDimensions
           height={44}
         />
       </div>
 
-      <div className="login-hero movly-grain" aria-hidden="true">
+      <div className="login-hero login-hero-saude movly-grain" aria-hidden="true">
         <div className="login-hero-scrim" />
         <div className="login-hero-copy">
           <p className="login-hero-tagline">Configuração inicial do parceiro</p>
           <p className="login-hero-text">
             {showCnpjRecovery
-              ? 'Sem o link do convite, identifique a academia pelo CNPJ. Enviamos um código ao e-mail do responsável para continuar o cadastro inicial.'
-              : 'Em poucos passos você cria seu acesso, pode ajustar a rede e revisar as unidades — ou concluir isso depois no portal.'}
+              ? 'Sem o link do convite, identifique a clínica pelo CNPJ. Enviamos um código ao e-mail do responsável para continuar o cadastro inicial.'
+              : isHealthProfessionalFlow
+                ? 'Crie seu acesso, aceite os termos e complete seu perfil profissional — sem configurar dados da clínica.'
+                : isHealthClinicManagerFlow
+                  ? 'Gestor da clínica: acesso, termos, dados da rede, convites para profissionais — cada profissional tem onboarding próprio.'
+                  : 'Em poucos passos você cria seu acesso, ajusta a clínica e revisa os profissionais na rede — ou conclui depois no movly.saúde.'}
           </p>
         </div>
         <div className="login-hero-signature">
           <BrandLogo
-            variant="gradient"
+            variant="white"
             className="login-hero-wordmark"
             noFixedDimensions
             height={160}
           />
-          <p className="login-hero-subline">nosso movimento de bem-estar</p>
+          <p className="login-hero-subline">Onboarding movly.saúde</p>
         </div>
       </div>
 
@@ -362,17 +423,23 @@ export function PartnerOnboardingPage() {
         <div className="login-panel-inner login-panel-inner-onboarding">
           {showCnpjRecovery ? (
             <header className="onb-wizard-header onb-wizard-header-recovery">
-              <BrandLogo height={36} variant="gradient" className="brand-logo--login onb-wizard-header-logo" />
+              <BrandLogo height={36} variant="purple" className="brand-logo--login onb-wizard-header-logo" />
             </header>
           ) : (
             <header className="onb-wizard-header">
-              <BrandLogo height={36} variant="gradient" className="brand-logo--login onb-wizard-header-logo" />
+              <BrandLogo height={36} variant="purple" className="brand-logo--login onb-wizard-header-logo" />
               {preview?.networkName || sessionActive ? (
                 <p className="onb-network-badge" title="Rede do convite">
                   {preview?.networkName ?? networkLabel}
                 </p>
               ) : null}
-              <PartnerOnboardingStepper current={step} />
+              <PartnerOnboardingStepper
+                current={step}
+                steps={wizardSteps}
+                maxReachable={maxStepReached}
+                allowStepNavigation={sessionActive && !sessionNetworkMismatch}
+                onStepSelect={(target) => void goToWizardStep(target)}
+              />
             </header>
           )}
 
@@ -400,7 +467,7 @@ export function PartnerOnboardingPage() {
                   Continue no <strong>mesmo navegador</strong> onde você criou o acesso (o progresso fica salvo
                   localmente). Em outro aparelho ou navegador,{' '}
                   <Link to={loginReturn}>entre com e-mail e senha</Link> e abra este link de novo para retomar nos
-                  os passos seguintes (termos, rede ou unidades).
+                  os passos seguintes (termos, clínica ou profissionais na rede).
                 </p>
               </div>
             </div>
@@ -408,12 +475,55 @@ export function PartnerOnboardingPage() {
 
           {!showCnpjRecovery && canShowStep1 ? (
             <div className="onb-wizard-card">
-              <h1 className="login-panel-title login-panel-title-onboarding">Seu acesso ao portal</h1>
+              <h1 className="login-panel-title login-panel-title-onboarding">
+                {healthTarget === 'solo_professional'
+                  ? 'Seu acesso de profissional'
+                  : healthTarget === 'clinic_professional'
+                    ? 'Seu acesso na clínica'
+                    : 'Seu acesso ao movly.saúde'}
+              </h1>
               {preview ? (
                 <p className="login-panel-lead">
-                  Primeiro, cadastre <strong>quem vai administrar</strong> a rede{' '}
-                  <strong>{preview.networkName}</strong> no portal — seus dados pessoais de login (não são os dados
-                  da academia nem das unidades).
+                  {(() => {
+                    const lead = healthOnboardingStep1Lead(healthTarget, preview);
+                    if (lead.kind === 'solo') {
+                      return (
+                        <>
+                          Cadastre seu login de <strong>profissional autônomo</strong> — agenda e consultas no app
+                          movly.saúde (sem passo de «dados da rede»).
+                        </>
+                      );
+                    }
+                    if (lead.kind === 'clinic_professional') {
+                      return (
+                        <>
+                          Convite para atuar em <strong>{lead.clinicName}</strong>
+                          {lead.professionalName ? (
+                            <>
+                              {' '}
+                              como <strong>{lead.professionalName}</strong>
+                            </>
+                          ) : null}
+                          . Informe seus dados pessoais de login; o perfil profissional vem no próximo passo.
+                        </>
+                      );
+                    }
+                    if (lead.kind === 'clinic_manager') {
+                      return (
+                        <>
+                          Cadastre o <strong>gestor</strong> da clínica <strong>{lead.clinicName}</strong>. Nos passos
+                          seguintes você configura a rede e convida profissionais — eles não verão telas de gestão da
+                          clínica.
+                        </>
+                      );
+                    }
+                    return (
+                      <>
+                        Primeiro, cadastre quem vai administrar <strong>{lead.networkName}</strong> no portal — dados
+                        pessoais de login.
+                      </>
+                    );
+                  })()}
                 </p>
               ) : previewError && !inviteUsed ? (
                 <p className="login-form-error" role="alert">
@@ -438,8 +548,8 @@ export function PartnerOnboardingPage() {
                   <div className="onb-callout-body">
                     <p className="onb-callout-title">Responsável pelo portal</p>
                     <p className="onb-callout-text">
-                      Proprietário, franqueado ou gestor que define planos, repasses e a gestão do portal. Os dados da
-                      rede e das unidades vêm nos próximos passos (opcionais).
+                      Proprietário ou gestor que administra a clínica no portal. Os dados da rede e dos profissionais
+                      vêm nos próximos passos (opcionais).
                     </p>
                   </div>
                 </div>
@@ -535,22 +645,60 @@ export function PartnerOnboardingPage() {
           ) : null}
 
           {!showCnpjRecovery && step === 2 && sessionActive && !sessionNetworkMismatch ? (
-            <PartnerOnboardingTermsStep onContinue={() => setStep(3)} />
+            <PartnerOnboardingTermsStep
+              variant={healthLegalTermsVariant}
+              onContinue={() => setStep(3)}
+            />
           ) : null}
 
           {!showCnpjRecovery && step === 3 && sessionActive && !sessionNetworkMismatch ? (
-            <PartnerOnboardingNetworkStep
-              networkNameHint={networkLabel}
-              onContinue={() => setStep(4)}
-              onSkip={() => setStep(4)}
-            />
+            isHealthClinicManagerFlow ? (
+              <PartnerOnboardingClinicManagerStep
+                ref={clinicStepRef}
+                networkId={preview?.networkId || state.networkId}
+                networkNameHint={networkLabel}
+                managerDisplayName={name.trim() || undefined}
+                onContinue={() => setStep(4)}
+                onSkip={() => setStep(4)}
+                onBack={() => void goToWizardStep(2)}
+              />
+            ) : isHealthProfessionalFlow ? (
+              <PartnerOnboardingProfessionalStep
+                ref={professionalStepRef}
+                mode={healthTarget === 'solo_professional' ? 'solo' : 'clinic'}
+                clinicName={preview?.networkName}
+                onContinue={() => void finishWizard()}
+                onSkip={() => void finishWizard()}
+                onBack={() => void goToWizardStep(2)}
+              />
+            ) : (
+              <PartnerOnboardingNetworkStep
+                ref={networkStepRef}
+                networkNameHint={networkLabel}
+                onContinue={() => setStep(4)}
+                onSkip={() => setStep(4)}
+                onBack={() => void goToWizardStep(2)}
+              />
+            )
           ) : null}
 
           {!showCnpjRecovery && step === 4 && sessionActive && !sessionNetworkMismatch ? (
-            <PartnerOnboardingUnitsStep
-              onFinish={() => void finishWizard()}
-              onSkip={() => void finishWizard()}
-            />
+            isHealthClinicManagerFlow ? (
+              <PartnerOnboardingInviteTeamStep
+                networkId={preview?.networkId || state.networkId}
+                networkName={networkLabel}
+                onFinish={() => void finishWizard()}
+                onSkip={() => void finishWizard()}
+                onBack={() => void goToWizardStep(3)}
+              />
+            ) : (
+              <PartnerOnboardingUnitsStep
+                ref={unitsStepRef}
+                onFinish={() => void finishWizard()}
+                onSkip={() => void finishWizard()}
+                onBack={() => void goToWizardStep(3)}
+              />
+            )
           ) : null}
 
           {showCnpjRecovery ? (
@@ -571,67 +719,6 @@ export function PartnerOnboardingPage() {
           )}
         </div>
       </div>
-
-      <Modal
-        open={reuseConfirmModalOpen}
-        title={
-          reuseConfirmKind === 'phone'
-            ? 'Celular já cadastrado'
-            : reuseConfirmKind === 'cpf'
-              ? 'CPF já cadastrado'
-              : 'E-mail já cadastrado'
-        }
-        onClose={() => {
-          if (!busy) setReuseConfirmModalOpen(false);
-        }}
-        panelClassName="onb-email-exists-modal"
-      >
-        <p className="onb-email-exists-lead">
-          {reuseConfirmKind === 'phone' ? (
-            <>
-              Já existe uma conta com o celular <strong>{phoneDisplay.trim()}</strong>. Ao confirmar, atualizamos os
-              dados que você informou e <strong>vinculamos seu acesso às unidades</strong> da rede{' '}
-              <strong>{preview?.networkName ?? networkLabel}</strong> neste convite — você segue o onboarding
-              normalmente.
-            </>
-          ) : reuseConfirmKind === 'cpf' ? (
-            <>
-              Já existe uma conta com o CPF <strong>{cpfDisplay.trim()}</strong>. Ao confirmar, atualizamos os dados
-              que você informou e <strong>vinculamos seu acesso às unidades</strong> da rede{' '}
-              <strong>{preview?.networkName ?? networkLabel}</strong> neste convite — você segue o onboarding
-              normalmente.
-            </>
-          ) : (
-            <>
-              Já existe uma conta com o e-mail <strong>{email.trim()}</strong>. Ao confirmar, atualizamos os dados que
-              você informou e <strong>vinculamos seu acesso às unidades</strong> da rede{' '}
-              <strong>{preview?.networkName ?? networkLabel}</strong> neste convite — você segue o onboarding
-              normalmente.
-            </>
-          )}
-        </p>
-        <p className="onb-email-exists-note muted">
-          Nome, CPF, celular e a senha do formulário serão salvos nesta conta — você não precisa da senha antiga.
-        </p>
-        <div className="onb-step-actions onb-email-exists-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => void completeStep1(true)}
-          >
-            {busy ? 'Atualizando…' : 'Confirmar e atualizar'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={busy}
-            onClick={() => setReuseConfirmModalOpen(false)}
-          >
-            Cancelar
-          </button>
-        </div>
-      </Modal>
     </div>
   );
 }

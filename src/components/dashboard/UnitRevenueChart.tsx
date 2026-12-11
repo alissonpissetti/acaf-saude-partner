@@ -1,16 +1,24 @@
+import { IS_HEALTH_PORTAL } from '../../config';
 import { DASH_CHART_COLORS, formatCompactBRL, type UnitRevenuePoint } from '../../data/dashboardCharts';
 
 type Props = {
   data: UnitRevenuePoint[];
+  hidePlanStack?: boolean;
 };
 
 const ROW = 36;
 const PAD = { top: 4, right: 72, bottom: 8, left: 120 };
 const BAR_H = 14;
 
-export function UnitRevenueChart({ data }: Props) {
+export function UnitRevenueChart({ data, hidePlanStack = false }: Props) {
   if (data.length === 0) {
-    return <p className="dash-chart-empty">Nenhuma unidade com extrato neste mês.</p>;
+    return (
+      <p className="dash-chart-empty">
+        {IS_HEALTH_PORTAL
+          ? 'Nenhum atendimento com extrato neste mês.'
+          : 'Nenhuma unidade com extrato neste mês.'}
+      </p>
+    );
   }
 
   const max = Math.max(...data.map((d) => d.total), 1);
@@ -23,13 +31,14 @@ export function UnitRevenueChart({ data }: Props) {
       className="dash-chart-svg"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label="Receita do mês por unidade"
+      aria-label={IS_HEALTH_PORTAL ? 'Receita do mês por atendimento' : 'Receita do mês por unidade'}
     >
       {data.map((d, i) => {
         const y = PAD.top + i * ROW + 8;
         const totalW = (d.total / max) * innerW;
-        const connectW = d.total > 0 ? (d.connect / d.total) * totalW : 0;
-        const dailyW = totalW - connectW;
+        const connectW =
+          hidePlanStack || d.total <= 0 ? 0 : (d.connect / d.total) * totalW;
+        const dailyW = hidePlanStack ? totalW : totalW - connectW;
         const label = d.label.length > 16 ? `${d.label.slice(0, 15)}…` : d.label;
 
         return (

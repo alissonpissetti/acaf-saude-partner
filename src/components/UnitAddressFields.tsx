@@ -54,8 +54,8 @@ export function UnitAddressFields({ value, onChange, disabled = false, embedded 
   };
 
   const fields = (
-    <div className="form-grid form-grid-2 unit-address-fields">
-      <div className="field">
+    <div className="form-grid form-grid-2 form-grid-address unit-address-fields">
+      <div className="field address-field-cep">
         <label htmlFor="unit-zip">CEP</label>
         <input
           id="unit-zip"
@@ -69,7 +69,7 @@ export function UnitAddressFields({ value, onChange, disabled = false, embedded 
         {cepError ? <small className="field-hint field-hint-error">{cepError}</small> : null}
       </div>
 
-      <div className="field">
+      <div className="field address-field-uf">
         <label htmlFor="unit-state">UF</label>
         <select
           id="unit-state"
@@ -86,7 +86,7 @@ export function UnitAddressFields({ value, onChange, disabled = false, embedded 
         </select>
       </div>
 
-      <div className="field unit-address-span-2">
+      <div className="field address-field-logradouro">
         <label htmlFor="unit-address">Logradouro</label>
         <input
           id="unit-address"

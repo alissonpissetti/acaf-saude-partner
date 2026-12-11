@@ -2,6 +2,9 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import { BrandGradients, BrandLogo, BrandMark } from './BrandLogo';
 import { FlashViewport } from './FlashMessage';
+import { IS_HEALTH_PORTAL } from '../config';
+import { isHealthClinicManager } from '../data/healthPortalAudience';
+import { healthAtendimentoCopy, healthClinicScopeAllLabel } from '../data/portalCopy';
 import { isUnitOnlyPath } from '../data/sidebarMenu';
 import { usePortal } from '../portalContext';
 import { UnitSwitcher } from './UnitSwitcher';
@@ -48,7 +51,7 @@ function useMobileNavLayout() {
 }
 
 export function AppLayout() {
-  const { logout, error, state, isAllUnits, sessionUser } = usePortal();
+  const { logout, error, state, isAllUnits, sessionUser, healthSession } = usePortal();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
@@ -95,8 +98,11 @@ export function AppLayout() {
   };
 
   const activeUnitLabel = isAllUnits
-    ? `Toda a rede · ${state.units.length} unidades`
-    : state.units.find((u) => u.id === state.activeUnitId)?.unitName ?? 'Unidade';
+    ? IS_HEALTH_PORTAL && isHealthClinicManager(healthSession)
+      ? healthClinicScopeAllLabel(state.units.length)
+      : `Toda a rede · ${state.units.length} unidades`
+    : state.units.find((u) => u.id === state.activeUnitId)?.unitName ??
+      (IS_HEALTH_PORTAL ? healthAtendimentoCopy.fallbackName : 'Unidade');
 
   const shellClassName = [
     'app-shell',
@@ -135,7 +141,7 @@ export function AppLayout() {
                     variant="purple"
                     className="brand-logo--sidebar brand-logo--sidebar-lockup"
                   />
-                  <div className="brand-sub brand-sub-sidebar">Portal do parceiro</div>
+                  <div className="brand-sub brand-sub-sidebar">movly.saúde</div>
                 </>
               )}
             </div>

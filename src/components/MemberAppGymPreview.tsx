@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { IS_HEALTH_PORTAL } from '../config';
 import { memberAppGalleryPhotos, memberAppUnitLabel } from '../data/memberAppPreview';
 import type { GymUnit, NetworkSocialContacts } from '../types';
 import { MemberAppGuideListCard } from './MemberAppGuideListCard';
@@ -128,7 +129,9 @@ export function MemberAppGymPreview({
                 <MemberAppGuideListHeader unitCount={units.length || 1} />
                 {!selectedUnit ? (
                   <p className="member-app-muted member-app-empty">
-                    Cadastre ao menos uma unidade para ver o card no Guia do app.
+                    {IS_HEALTH_PORTAL
+                      ? 'Cadastre ao menos um atendimento para ver o card no Guia do app.'
+                      : 'Cadastre ao menos uma unidade para ver o card no Guia do app.'}
                   </p>
                 ) : (
                   <>
@@ -177,7 +180,9 @@ export function MemberAppGymPreview({
               onBack={() => setScreen('network')}
             />
           ) : (
-            <p className="member-app-muted member-app-empty">Nenhuma unidade selecionada.</p>
+            <p className="member-app-muted member-app-empty">
+              {IS_HEALTH_PORTAL ? 'Nenhum atendimento selecionado.' : 'Nenhuma unidade selecionada.'}
+            </p>
           )}
         </div>
       </div>
@@ -208,7 +213,9 @@ export function MemberAppGymPreviewUnitLink({ unitId }: { unitId: string | undef
   if (!unitId) return null;
   return (
     <p className="member-app-preview-footer">
-      <Link to={`/unidades/${encodeURIComponent(unitId)}`}>Editar esta unidade no portal</Link>
+      <Link to={`/unidades/${encodeURIComponent(unitId)}`}>
+        {IS_HEALTH_PORTAL ? 'Editar este atendimento no portal' : 'Editar esta unidade no portal'}
+      </Link>
     </p>
   );
 }

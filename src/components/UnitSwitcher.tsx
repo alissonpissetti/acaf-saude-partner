@@ -1,3 +1,6 @@
+import { IS_HEALTH_PORTAL } from '../config';
+import { isHealthClinicManager } from '../data/healthPortalAudience';
+import { healthClinicScopeAllLabel } from '../data/portalCopy';
 import { usePortal } from '../portalContext';
 import './UnitSwitcher.css';
 
@@ -8,8 +11,9 @@ const ALL_UNITS = '__all__';
  * Substitui o par "Visão do painel" + select, que ocupava metade do menu.
  */
 export function UnitSwitcher() {
-  const { state, selectUnit, setUnitScope, isAllUnits } = usePortal();
-  const hasMultipleUnits = state.units.length > 1;
+  const { state, selectUnit, setUnitScope, isAllUnits, healthSession } = usePortal();
+  const allowNetworkScope = !IS_HEALTH_PORTAL || isHealthClinicManager(healthSession);
+  const hasMultipleUnits = allowNetworkScope && state.units.length > 1;
 
   if (!hasMultipleUnits) {
     const unit = state.units[0];
@@ -46,7 +50,11 @@ export function UnitSwitcher() {
           value={value}
           onChange={(e) => void onChange(e.target.value)}
         >
-          <option value={ALL_UNITS}>Toda a rede · {state.units.length} unidades</option>
+          <option value={ALL_UNITS}>
+            {IS_HEALTH_PORTAL
+              ? healthClinicScopeAllLabel(state.units.length)
+              : `Toda a rede · ${state.units.length} unidades`}
+          </option>
           {state.units.map((u) => (
             <option key={u.id} value={u.id}>
               {u.unitName}

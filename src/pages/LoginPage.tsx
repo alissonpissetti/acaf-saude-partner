@@ -255,40 +255,37 @@ export function LoginPage() {
           : 'Receba um código no celular cadastrado (primeiro acesso ou painel admin).';
 
   return (
-    <div className="login-shell login-shell-partner">
+    <div className="login-shell login-shell-partner login-shell-saude">
       <div className="login-mobile-brand-bar movly-grain" aria-hidden="true">
         <BrandLogo
-          variant="gradient"
+          variant="white"
           className="login-mobile-brand-lockup"
           noFixedDimensions
           height={44}
         />
       </div>
 
-      <div className="login-hero movly-grain" aria-hidden="true">
-        <video className="login-hero-video" autoPlay muted loop playsInline>
-          <source src="/media/login-hero.mp4" type="video/mp4" />
-        </video>
+      <div className="login-hero login-hero-saude movly-grain" aria-hidden="true">
         <div className="login-hero-scrim" />
         <div className="login-hero-copy">
           <p className="login-hero-tagline">Cuidado com método, no ritmo do seu consultório.</p>
           <p className="login-hero-text">
-            Agenda, consultas avulsas, atendimento e repasses da sua clínica, no mesmo lugar.
+            Agenda, consultas agendadas, atendimento e repasses da sua clínica, no mesmo lugar.
           </p>
         </div>
         <ul className="login-hero-checks">
           <li>Agenda</li>
-          <li>Diárias</li>
+          <li>Consultas</li>
           <li>Recepção</li>
         </ul>
         <div className="login-hero-signature">
           <BrandLogo
-            variant="gradient"
+            variant="white"
             className="login-hero-wordmark"
             noFixedDimensions
             height={160}
           />
-          <p className="login-hero-subline">nosso movimento de bem-estar</p>
+          <p className="login-hero-subline">Portal do parceiro clínico</p>
         </div>
       </div>
 
@@ -296,7 +293,7 @@ export function LoginPage() {
         <div className="login-panel-inner">
           <BrandLogo height={36} variant="purple" className="brand-logo--login" />
           <h1 className="login-panel-title">
-            {mode === 'forgot' ? 'Recuperar senha' : 'Entrar no portal do parceiro'}
+            {mode === 'forgot' ? 'Recuperar senha' : 'Entrar no movly.saúde'}
           </h1>
           <p className="login-panel-lead">{panelLead}</p>
 
@@ -416,7 +413,7 @@ export function LoginPage() {
                       id="forgot-email"
                       type="email"
                       autoComplete="email"
-                      placeholder="responsavel@academia.com.br"
+                      placeholder="responsavel@clinica.com.br"
                       value={forgotEmail}
                       onChange={(ev) => setForgotEmail(ev.target.value)}
                       disabled={busy || loading}
@@ -637,11 +634,11 @@ export function LoginPage() {
           )}
 
           <p className="login-panel-foot">
-            O acesso pode ser concedido pelo admin com o <strong>link de onboarding</strong> (rede). Na unidade, aba{' '}
-            <strong>Acesso parceiro</strong>, também é possível vincular um usuário já existente.
+            Acesso liberado pelo <strong>admin Movly</strong> para redes da vertical saúde. Use o convite
+            de onboarding ou peça vínculo na unidade, aba <strong>Acesso parceiro</strong>.
           </p>
           <p className="login-acaf-onboarding-link">
-            <Link to="/login/onboarding">Já tenho cadastro da minha academia na ACAF, fazer onboarding</Link>
+            <Link to="/onboarding">Recebi o convite de onboarding da minha clínica</Link>
           </p>
         </div>
       </div>

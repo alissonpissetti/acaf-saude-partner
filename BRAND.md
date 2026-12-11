@@ -19,10 +19,10 @@ Combinações com boa leitura (manual): limão sobre roxo · roxo sobre limão �
 
 ## Logo
 
-- Componente: `<BrandLogo variant="lime|purple|white|gradient|black" height={32} />` e `<BrandMark tone="lime|purple" />` (monograma "m." — só quando não couber o lockup).
+- Componente: `<BrandLogo … />` (lockup tipográfico movly.saúde) e `<BrandMark />` (ícone quadrado oficial em `public/branding/movly-saude-app-icon.png`).
 - Variantes de `<BrandLogo>` usam PNG do manual `movly-by-acaf.app.pdf` (lockup **movly. by ACAF**).
 - Vetores extraídos do manual (glifos Soiren originais) em `src/brand/logoPaths.ts`.
-- Arquivos estáticos: `public/branding/movly-logo-*.svg`, `movly-mark*.svg`, `public/favicon.svg`.
+- Favicon / PWA: `public/favicon.png`, `public/apple-touch-icon.png` (mesma arte do ícone saúde).
 
 ## Tipografia
 

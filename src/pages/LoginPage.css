@@ -271,15 +271,29 @@
   text-decoration: underline;
 }
 
-/* Painel de marca: gradiente do manual + wordmark gigante sangrando a borda */
+/* Painel de marca — movly.saúde */
 .login-hero {
   position: relative;
   margin: 12px 12px 12px 0;
   min-height: calc(100vh - 24px);
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--movly-gradient);
+  background: linear-gradient(145deg, #0e2a66 0%, #2350c8 52%, #3cc8a8 100%);
   isolation: isolate;
+}
+
+.login-shell-saude .login-hero-scrim {
+  background: linear-gradient(
+    160deg,
+    rgba(14, 42, 102, 0.88) 0%,
+    rgba(35, 80, 200, 0.55) 50%,
+    rgba(60, 200, 168, 0.28) 100%
+  );
+  opacity: 1;
+}
+
+.login-shell-saude .login-hero-video {
+  display: none;
 }
 
 .login-hero-video {
@@ -394,15 +408,12 @@
   gap: clamp(16px, 2.5vw, 28px);
 }
 
-.login-hero-wordmark.brand-logo {
+.login-hero-wordmark.health-brand-lockup {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: flex-start;
   flex: 0 1 auto;
-  width: clamp(200px, 32vw, 420px);
-  max-width: min(52%, 420px);
-  height: auto;
-  aspect-ratio: 791 / 387;
+  max-width: min(92%, 520px);
 }
 
 /* Frase ao lado da logo; quebra de linha natural em viewports menores */
@@ -447,7 +458,7 @@
     height: clamp(72px, 14vw, 96px);
     margin: 0;
     padding: 10px clamp(16px, 4vw, 24px);
-    background: var(--movly-gradient);
+    background: linear-gradient(90deg, #0e2a66 0%, #2350c8 100%);
     isolation: isolate;
     overflow: hidden;
   }

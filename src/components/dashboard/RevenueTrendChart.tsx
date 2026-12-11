@@ -2,13 +2,15 @@ import { DASH_CHART_COLORS, formatCompactBRL, type RevenueTrendPoint } from '../
 
 type Props = {
   data: RevenueTrendPoint[];
+  /** Saúde: só consultas avulsas (sem fatia de planos). */
+  hidePlanStack?: boolean;
 };
 
 const W = 520;
 const H = 220;
 const PAD = { top: 12, right: 8, bottom: 36, left: 44 };
 
-export function RevenueTrendChart({ data }: Props) {
+export function RevenueTrendChart({ data, hidePlanStack = false }: Props) {
   if (data.length === 0) {
     return <p className="dash-chart-empty">Ainda não há histórico de meses para exibir.</p>;
   }
@@ -28,7 +30,11 @@ export function RevenueTrendChart({ data }: Props) {
       className="dash-chart-svg"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label="Gráfico de evolução da receita por mês, diárias e planos"
+      aria-label={
+        hidePlanStack
+          ? 'Gráfico de evolução da receita por mês, consultas avulsas'
+          : 'Gráfico de evolução da receita por mês, diárias e planos'
+      }
     >
       {yLines.map((v, i) => {
         const y = PAD.top + innerH - (v / maxTotal) * innerH;
@@ -58,22 +64,25 @@ export function RevenueTrendChart({ data }: Props) {
       {data.map((d, i) => {
         const x = PAD.left + i * slotW + (slotW - barW) / 2;
         const dailyH = (d.daily / maxTotal) * innerH;
-        const connectH = (d.connect / maxTotal) * innerH;
+        const connectH = hidePlanStack ? 0 : (d.connect / maxTotal) * innerH;
+        const stackTop = hidePlanStack ? dailyH : dailyH + connectH;
         const baseY = PAD.top + innerH;
 
         return (
           <g key={d.label}>
+            {!hidePlanStack && connectH > 0 ? (
+              <rect
+                x={x}
+                y={baseY - dailyH - connectH}
+                width={barW}
+                height={connectH}
+                rx={6}
+                fill={DASH_CHART_COLORS.connect}
+              />
+            ) : null}
             <rect
               x={x}
-              y={baseY - dailyH - connectH}
-              width={barW}
-              height={connectH}
-              rx={6}
-              fill={DASH_CHART_COLORS.connect}
-            />
-            <rect
-              x={x}
-              y={baseY - dailyH}
+              y={baseY - stackTop}
               width={barW}
               height={dailyH}
               rx={6}

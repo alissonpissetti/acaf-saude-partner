@@ -1,4 +1,7 @@
 import { NavLink } from 'react-router-dom';
+import { IS_HEALTH_PORTAL } from '../config';
+import { isHealthClinicManager, isHealthProfessional } from '../data/healthPortalAudience';
+import { healthAtendimentoCopy } from '../data/portalCopy';
 import { menuForScope } from '../data/sidebarMenu';
 import { usePortal } from '../portalContext';
 import { NavIcon, type NavIconName } from './SidebarIcons';
@@ -41,14 +44,18 @@ function NavItem({
 }
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void } = {}) {
-  const { isAllUnits } = usePortal();
-  const blocks = menuForScope(isAllUnits);
+  const { isAllUnits, healthSession } = usePortal();
+  const blocks = menuForScope(isAllUnits, healthSession);
 
   return (
     <nav className="sidebar-nav" aria-label="Menu principal">
       {isAllUnits && (
         <p className="sidebar-nav-scope-hint sidebar-expanded-only">
-          Visão da rede — configure filiais em Unidades ou volte a uma unidade.
+          {IS_HEALTH_PORTAL && isHealthClinicManager(healthSession)
+            ? healthAtendimentoCopy.sidebarScopeHintManager
+            : IS_HEALTH_PORTAL && isHealthProfessional(healthSession)
+              ? healthAtendimentoCopy.sidebarScopeHintProfessional
+              : 'Visão da rede — configure filiais em Unidades ou volte a uma unidade.'}
         </p>
       )}
       {blocks.map((block) => {

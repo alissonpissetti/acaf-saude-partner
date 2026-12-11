@@ -8,6 +8,10 @@
   --movly-health-mint: #3cc8a8;
   --movly-sky: #89b4e0;
   --movly-health-ink: #0f1e3d;
+
+  /* Aliases usados pelos componentes herdados do portal academia */
+  --movly-lime: var(--movly-health-mint);
+  --movly-purple: var(--movly-health-blue);
   --movly-gradient: linear-gradient(90deg, #89b4e0 0%, var(--movly-health-blue) 100%);
   --movly-gradient-diagonal: linear-gradient(
     135deg,
@@ -53,6 +57,8 @@
   --radius-pill: 999px;
   --shadow: none;
   --shadow-lg: 0 12px 32px rgba(42, 27, 87, 0.12);
+
+  --form-control-min-height: 2.75rem;
 
   font-family: var(--font-body);
   line-height: 1.5;
@@ -275,10 +281,29 @@ p {
 .field input,
 .field textarea,
 .field select {
+  width: 100%;
+  min-height: var(--form-control-min-height);
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
+}
+
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 1rem;
+  cursor: pointer;
+}
+
+.field select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 .field input:focus,
@@ -287,6 +312,67 @@ p {
   outline: 3px solid var(--accent-soft);
   outline-offset: 0;
   border-color: var(--accent);
+}
+
+/** Escolha binária/mult opção no padrão “append” (mesma família do CurrencyBrlInput). */
+.field-append-segments {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.field-append-segments:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.field-append-segment {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--form-control-min-height);
+  margin: 0;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 0;
+  background: var(--surface-muted);
+  color: var(--foreground-secondary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.field-append-segment + .field-append-segment {
+  border-left: 1px solid var(--border);
+}
+
+.field-append-segment:hover:not(:disabled):not(.field-append-segment--active) {
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.field-append-segment--active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.field-append-segment:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.field-append-segment:focus-visible {
+  outline: 2px solid var(--on-accent);
+  outline-offset: -2px;
+  z-index: 1;
 }
 
 .chip {
@@ -482,6 +568,16 @@ table.data-table td {
   .form-grid-2 {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+.form-grid.form-grid-address,
+.form-grid-address.form-grid-2 {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  align-items: start;
+}
+
+.form-grid-address .address-field-logradouro {
+  grid-column: 1 / -1;
 }
 
 .toggle {

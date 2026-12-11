@@ -1,0 +1,144 @@
+.health-profile-page {
+  gap: 20px;
+}
+
+.health-profile-page .login-form-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: #b42318;
+  background: #fef3f2;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+}
+
+.health-profile-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.health-profile-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.health-profile-card-body {
+  padding: clamp(20px, 3vw, 28px);
+}
+
+.health-profile-block-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+
+.health-profile-block-lead {
+  margin: 0 0 16px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  max-width: 52ch;
+}
+
+.health-profile-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.health-profile-clinics {
+  margin-top: 8px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.health-profile-clinic-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.health-profile-clinic-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm, 10px);
+  border: 1px solid var(--border);
+  background: var(--surface-muted, #f8f7fc);
+}
+
+.health-profile-clinic-meta {
+  font-size: 0.8125rem;
+  color: var(--foreground-secondary);
+}
+
+.health-profile-vitrine-hint {
+  margin: 16px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--foreground-secondary);
+}
+
+.health-profile-page .onb-unit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.health-profile-page .onb-unit-form .field label,
+.health-profile-page .onb-unit-form .onb-unit-section-title {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground-secondary);
+}
+
+.health-profile-page .onb-unit-form .field input,
+.health-profile-page .onb-unit-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 0.9375rem;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.health-profile-page .onb-unit-form textarea {
+  resize: vertical;
+  min-height: 5.5rem;
+}
+
+.health-profile-page .onb-unit-form .field input:focus,
+.health-profile-page .onb-unit-form textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.health-profile-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--foreground);
+}
+
+.health-profile-checkbox input {
+  margin-top: 3px;
+}

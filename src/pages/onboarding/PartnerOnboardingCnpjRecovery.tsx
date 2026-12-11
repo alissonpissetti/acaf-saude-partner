@@ -224,7 +224,7 @@ export function PartnerOnboardingCnpjRecovery() {
         setPhase('already_configured');
         return;
       }
-      navigate(`/login/onboarding/${encodeURIComponent(result.token)}`, { replace: true });
+      navigate(`/onboarding/${encodeURIComponent(result.token)}`, { replace: true });
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Código inválido ou expirado.');
     } finally {
@@ -286,7 +286,7 @@ export function PartnerOnboardingCnpjRecovery() {
         <h1 className="login-panel-title login-panel-title-onboarding">Acesso já configurado</h1>
         <p className="login-panel-lead">
           {alreadyMessage ??
-            'O acesso desta academia já está configurado. Entre no portal com e-mail e senha ou peça um convite à equipe.'}
+            'O acesso desta clínica já está configurado. Entre no portal com e-mail e senha ou peça um convite à equipe.'}
         </p>
         <div className="onb-callout" role="note">
           <div className="onb-callout-icon" aria-hidden="true">
@@ -332,7 +332,7 @@ export function PartnerOnboardingCnpjRecovery() {
         ? 'Informe os dados corretos do responsável. Depois escolha receber o código por e-mail ou SMS.'
         : phase === 'confirm_contact'
           ? 'Confira o contato cadastrado. O código só é enviado após você escolher o canal.'
-          : 'Perdeu o convite? Informe o CNPJ da academia para identificarmos o cadastro.';
+          : 'Perdeu o convite? Informe o CNPJ da clínica ou consultório para identificarmos o cadastro.';
 
   return (
     <div className="onb-wizard-card">

@@ -14,6 +14,7 @@ import {
   memberAppSocialItems,
   memberAppSocialLabelFontSize,
 } from '../data/memberAppSocial';
+import { IS_HEALTH_PORTAL } from '../config';
 import type { GymUnit, NetworkSocialContacts } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { MemberAppSocialBrandIcon } from './MemberAppSocialBrandIcons';
@@ -57,7 +58,9 @@ export function MemberAppNetworkDetailPreview({
   const minPlan = useMemo(() => minPlanPriceForUnits(units), [units]);
   const priceLine =
     formatMemberAppPriceLine(units.length, minDaily, minPlan) ??
-    'Ative planos ou diárias para exibir preços.';
+    (IS_HEALTH_PORTAL
+      ? 'Defina preços nos profissionais para exibir consultas no app.'
+      : 'Ative planos ou diárias para exibir preços.');
 
   const socialItems = useMemo(() => {
     if (!networkSocial || !hasProfileSocialLinks(networkSocial)) return [];
@@ -160,11 +163,17 @@ export function MemberAppNetworkDetailPreview({
         ) : null}
 
         <section className="member-app-detail-block">
-          <h3 className="member-app-section-title">Unidades da rede</h3>
+          <h3 className="member-app-section-title">
+            {IS_HEALTH_PORTAL ? 'Atendimento na clínica' : 'Unidades da rede'}
+          </h3>
           <p className="member-app-section-hint">
-            {units.length === 1
-              ? 'Uma unidade cadastrada nesta rede'
-              : `${units.length} unidades · toque para ver detalhes e contratar`}
+            {IS_HEALTH_PORTAL
+              ? units.length === 1
+                ? 'Um atendimento cadastrado nesta clínica'
+                : `${units.length} atendimentos · toque para ver detalhes e agendar`
+              : units.length === 1
+                ? 'Uma unidade cadastrada nesta rede'
+                : `${units.length} unidades · toque para ver detalhes e contratar`}
           </p>
           <div className="member-app-network-units">
             {units.map((unit) => (
@@ -182,7 +191,9 @@ export function MemberAppNetworkDetailPreview({
         {selectedUnit.modalities?.length ? (
           <section className="member-app-detail-block">
             <div className="member-app-amenities-card">
-              <h3 className="member-app-section-title member-app-section-title--inset">Modalidades</h3>
+              <h3 className="member-app-section-title member-app-section-title--inset">
+                {IS_HEALTH_PORTAL ? 'Especialidades' : 'Modalidades'}
+              </h3>
               <div className="member-app-modality-chips">
                 {selectedUnit.modalities.map((m) => (
                   <span key={m} className="member-app-modality-chip">
@@ -195,39 +206,64 @@ export function MemberAppNetworkDetailPreview({
         ) : null}
 
         <section className="member-app-detail-block member-app-detail-block--access">
-          <h3 className="member-app-section-title">Como acessar</h3>
-          <button type="button" className="member-app-access-card">
-            <span className="member-app-access-icon member-app-access-icon--plan" aria-hidden>
-              <PlanIcon />
-            </span>
-            <span className="member-app-access-text">
-              <strong>Assinatura mensal na unidade</strong>
-              <span>Ative um plano app em Minha conta para ver opções aqui.</span>
-            </span>
-            <span className="member-app-access-chevron" aria-hidden>
-              ›
-            </span>
-          </button>
-          {showDaily ? (
-            <button type="button" className="member-app-access-card">
-              <span className="member-app-access-icon member-app-access-icon--daily" aria-hidden>
-                <QrIcon />
-              </span>
-              <span className="member-app-access-text">
-                <strong>Diária com check-in</strong>
-                <span>
-                  Válida hoje · R$ {selectedUnit.dailyPassPrice.toFixed(2)}
+          <h3 className="member-app-section-title">
+            {IS_HEALTH_PORTAL ? 'Agendamento' : 'Como acessar'}
+          </h3>
+          {IS_HEALTH_PORTAL ? (
+            showDaily ? (
+              <button type="button" className="member-app-access-card">
+                <span className="member-app-access-icon member-app-access-icon--daily" aria-hidden>
+                  <QrIcon />
                 </span>
-              </span>
-              <span className="member-app-access-chevron" aria-hidden>
-                ›
-              </span>
-            </button>
-          ) : null}
-          <div className="member-app-plans-hint">
-            <p>Vincule e ative um plano app para listar os planos compatíveis desta unidade.</p>
-            <span className="member-app-plans-hint-link">Ir para Minha conta</span>
-          </div>
+                <span className="member-app-access-text">
+                  <strong>Consulta agendada</strong>
+                  <span>A partir de R$ {selectedUnit.dailyPassPrice.toFixed(2)}</span>
+                </span>
+                <span className="member-app-access-chevron" aria-hidden>
+                  ›
+                </span>
+              </button>
+            ) : (
+              <p className="member-app-body-text member-app-muted">
+                Cadastre profissionais com preço de consulta para exibir valores e horários no app.
+              </p>
+            )
+          ) : (
+            <>
+              <button type="button" className="member-app-access-card">
+                <span className="member-app-access-icon member-app-access-icon--plan" aria-hidden>
+                  <PlanIcon />
+                </span>
+                <span className="member-app-access-text">
+                  <strong>Assinatura mensal na unidade</strong>
+                  <span>Ative um plano app em Minha conta para ver opções aqui.</span>
+                </span>
+                <span className="member-app-access-chevron" aria-hidden>
+                  ›
+                </span>
+              </button>
+              {showDaily ? (
+                <button type="button" className="member-app-access-card">
+                  <span className="member-app-access-icon member-app-access-icon--daily" aria-hidden>
+                    <QrIcon />
+                  </span>
+                  <span className="member-app-access-text">
+                    <strong>Diária com check-in</strong>
+                    <span>
+                      Válida hoje · R$ {selectedUnit.dailyPassPrice.toFixed(2)}
+                    </span>
+                  </span>
+                  <span className="member-app-access-chevron" aria-hidden>
+                    ›
+                  </span>
+                </button>
+              ) : null}
+              <div className="member-app-plans-hint">
+                <p>Vincule e ative um plano app para listar os planos compatíveis desta unidade.</p>
+                <span className="member-app-plans-hint-link">Ir para Minha conta</span>
+              </div>
+            </>
+          )}
         </section>
       </div>
 
@@ -274,7 +310,9 @@ function MemberAppNetworkUnitCard({
           <>
             <p className="member-app-unit-card-preview">{preview}</p>
             {selected ? (
-              <p className="member-app-unit-card-active">Unidade ativa para contratação</p>
+              <p className="member-app-unit-card-active">
+                {IS_HEALTH_PORTAL ? 'Disponível para agendamento' : 'Unidade ativa para contratação'}
+              </p>
             ) : null}
           </>
         ) : (
@@ -348,7 +386,9 @@ function MemberAppDetailStickyFooter({ unit }: { unit: GymUnit }) {
       {showDaily ? (
         <button type="button" className="member-app-detail-btn member-app-detail-btn--primary">
           <QrIcon />
-          Comprar diária · R$ {unit.dailyPassPrice.toFixed(2)}
+          {IS_HEALTH_PORTAL
+            ? `Agendar consulta · R$ ${unit.dailyPassPrice.toFixed(2)}`
+            : `Comprar diária · R$ ${unit.dailyPassPrice.toFixed(2)}`}
         </button>
       ) : null}
     </footer>

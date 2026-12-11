@@ -5,6 +5,7 @@ import { UnitScopeBanner } from '../components/UnitSwitcher';
 import { unitEditPath } from '../data/unitEditPaths';
 import { useFlash } from '../flashContext';
 import { formatBRL } from '../types';
+import { unitPortalCopy } from '../data/portalCopy';
 import { usePortal } from '../portalContext';
 import './UnitsPage.css';
 
@@ -59,10 +60,10 @@ export function UnitsPage() {
       });
       resetForm();
       setCreateOpen(false);
-      flash.success(`${created.unitName} criada. Complete fotos e modalidades em Editar.`);
+      flash.success(`${created.unitName} ${unitPortalCopy.createSuccessSuffix}`);
       navigate(unitEditPath(created.id));
     } catch (e) {
-      flash.error(e instanceof Error ? e.message : 'Não foi possível criar a unidade.');
+      flash.error(e instanceof Error ? e.message : unitPortalCopy.createError);
     } finally {
       setBusy(false);
     }
@@ -78,28 +79,28 @@ export function UnitsPage() {
 
       <header className="units-page-header">
         <div>
-          <h1 className="page-title">Unidades</h1>
+          <h1 className="page-title">{unitPortalCopy.listTitle}</h1>
           <p className="page-subtitle">
-            Rede <strong>{state.networkName}</strong> · cadastre filiais, fotos e modalidades para
-            vender planos e diárias no app.
+            Clínica <strong>{state.networkName}</strong> · {unitPortalCopy.listSubtitle}
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
-          Nova unidade
+          {unitPortalCopy.newButton}
         </button>
       </header>
 
       <div className="units-toolbar">
         <input
           className="units-search"
-          placeholder="Buscar por nome, bairro ou cidade"
+          placeholder={unitPortalCopy.listSearchPlaceholder}
           value={query}
           onChange={(ev) => setQuery(ev.target.value)}
         />
       </div>
 
       <p className="units-count">
-        {rows.length} unidade{rows.length === 1 ? '' : 's'}
+        {rows.length} {unitPortalCopy.listCountWord}
+        {rows.length === 1 ? '' : 's'}
         {query.trim() && rows.length !== state.units.length
           ? ` de ${state.units.length}`
           : ''}
@@ -109,10 +110,10 @@ export function UnitsPage() {
         <table className="data-table units-table">
           <thead>
             <tr>
-              <th>Unidade</th>
+              <th>{unitPortalCopy.tableHeader}</th>
               <th>Local</th>
-              <th>Modalidades</th>
-              <th>Diária</th>
+              <th>{unitPortalCopy.tableModalities}</th>
+              <th>{unitPortalCopy.tableDaily}</th>
               <th aria-label="Ações" />
             </tr>
           </thead>
@@ -120,9 +121,7 @@ export function UnitsPage() {
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={5} className="units-empty">
-                  {state.units.length === 0
-                    ? 'Nenhuma unidade cadastrada ainda. Use o botão acima para criar a primeira.'
-                    : 'Nenhuma unidade encontrada para a busca.'}
+                  {state.units.length === 0 ? unitPortalCopy.listEmptyNone : unitPortalCopy.listEmptySearch}
                 </td>
               </tr>
             ) : (
@@ -182,29 +181,23 @@ export function UnitsPage() {
         </table>
       </div>
 
-      <p className="toast-hint">
-        Clique em uma unidade para editar dados, endereço, horários, fotos e modalidades. Depois
-        configure planos e diárias em Operação.
-      </p>
+      <p className="toast-hint">{unitPortalCopy.footerHint}</p>
 
       <Modal
         open={createOpen}
-        title="Nova unidade"
+        title={unitPortalCopy.newModalTitle}
         panelClassName="units-create-modal"
         onClose={closeCreateModal}
       >
-        <p className="units-create-lead">
-          Cria a filial na rede com planos padrão e extrato zerado. Depois ajuste preços, fotos e
-          modalidades na edição.
-        </p>
+        <p className="units-create-lead">{unitPortalCopy.createModalLead}</p>
         <form className="form-grid units-create-form" onSubmit={(ev) => void onCreate(ev)}>
           <div className="form-grid form-grid-2">
             <div className="field">
-              <label htmlFor="unit-name">Nome da unidade</label>
+              <label htmlFor="unit-name">{unitPortalCopy.newNameLabel}</label>
               <input
                 id="unit-name"
                 required
-                placeholder="Ex.: Unidade Centro"
+                placeholder={unitPortalCopy.newNamePlaceholder}
                 value={form.unitName}
                 onChange={(ev) => setForm((f) => ({ ...f, unitName: ev.target.value }))}
               />
@@ -253,7 +246,7 @@ export function UnitsPage() {
               Cancelar
             </button>
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? 'Criando…' : 'Criar unidade'}
+              {busy ? 'Criando…' : unitPortalCopy.createSubmit}
             </button>
           </div>
         </form>

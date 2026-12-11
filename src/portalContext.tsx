@@ -47,6 +47,10 @@ import {
   type PortalBootstrap,
 } from './data/buildPortalView';
 import { clearPartnerOnboardingWizardDone } from './data/partnerOnboardingWizard';
+import { IS_HEALTH_PORTAL } from './config';
+import { healthAtendimentoCopy } from './data/portalCopy';
+import { fetchHealthSession, type HealthPartnerSession } from './api/health';
+import { isHealthProfessionalOnly } from './data/healthPortalAudience';
 
 type PortalContextValue = {
   state: PortalViewState;
@@ -72,11 +76,29 @@ type PortalContextValue = {
   createUnit: (input: CreateUnitInput) => Promise<GymUnit>;
   applyPortal: (portal: PortalPayload) => void;
   applyNetworkDetail: (detail: PartnerNetworkDetail) => void;
+  healthSession: HealthPartnerSession | null;
 };
 
 const PortalContext = createContext<PortalContextValue | null>(null);
 
 const UNIT_SCOPE_KEY = 'connect_gym_unit_scope';
+
+const PLACEHOLDER_UNIT: GymUnit = {
+  id: '__health_placeholder__',
+  unitName: 'Atendimento',
+  neighborhood: '',
+  city: '',
+  openHours: '',
+  description: '',
+  modalities: [],
+  dailyPassPrice: 0,
+  dailyPassActive: false,
+  dailyPassNotes: '',
+  dailyPassModalities: [],
+  planSpecs: [],
+  heroPhotoDataUrl: null,
+  galleryPhotoDataUrls: [],
+};
 
 function readUnitScope(): UnitScope {
   return localStorage.getItem(UNIT_SCOPE_KEY) === 'all' ? 'all' : 'single';
@@ -192,6 +214,7 @@ async function loadBootstrapData(): Promise<PortalBootstrap> {
 export function PortalProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PortalViewState | null>(null);
   const [draftUnit, setDraftUnit] = useState<GymUnit | null>(null);
+  const [healthSession, setHealthSession] = useState<HealthPartnerSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const bootstrapRef = useRef<PortalBootstrap | null>(null);
@@ -299,17 +322,65 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         );
       }
 
+      let health: HealthPartnerSession | null = null;
+      try {
+        health = await fetchHealthSession();
+        setHealthSession(health);
+      } catch {
+        setHealthSession(null);
+      }
+
       const boot = await loadBootstrapData();
       if (!boot.units.length) {
+        if (
+          IS_HEALTH_PORTAL &&
+          health &&
+          (health.roles.isClinicManager || health.roles.isProfessional)
+        ) {
+          const clinic = health.managedClinics[0];
+          const networkId = clinic?.networkId ?? health.professional?.id ?? '';
+          const networkName =
+            clinic?.networkName ??
+            health.professional?.displayName ??
+            (health.roles.isClinicManager ? 'Clínica' : 'Profissional');
+          const synthetic: PortalBootstrap = {
+            networkId,
+            networkName,
+            defaultConnectFeePercent: boot.defaultConnectFeePercent ?? 20,
+            defaultDailyFeePercent: boot.defaultDailyFeePercent ?? 20,
+            networkConnectFeePercentOverride: boot.networkConnectFeePercentOverride ?? null,
+            networkDailyFeePercentOverride: boot.networkDailyFeePercentOverride ?? null,
+            activeUnitId: '',
+            units: [],
+            students: [],
+            payoutsByUnit: {},
+            payoutHistoryByUnit: {},
+            checkInLog: [],
+          };
+          bootstrapRef.current = synthetic;
+          applyPortal(buildPortalPayload(synthetic, 'single'));
+          try {
+            const net = await fetchPartnerNetwork();
+            applyNetworkDetail(net);
+          } catch {
+            /* gestor sem unidades ainda */
+          }
+          return;
+        }
         clearPartnerSession();
-        const message =
-          'Nenhuma unidade vinculada ao seu usuário. Peça acesso no painel admin (aba Acesso parceiro).';
+        const message = IS_HEALTH_PORTAL
+          ? healthAtendimentoCopy.noneLinked
+          : 'Nenhuma unidade vinculada ao seu usuário. Peça acesso no painel admin (aba Acesso parceiro).';
         setError(message);
         setState(emptyPortalState(true));
         throw new Error(message);
       }
       bootstrapRef.current = boot;
       let scope = readUnitScope();
+      if (IS_HEALTH_PORTAL && health && isHealthProfessionalOnly(health)) {
+        scope = 'single';
+        localStorage.setItem(UNIT_SCOPE_KEY, 'single');
+      }
       if (boot.units.length === 1) {
         scope = 'single';
         localStorage.setItem(UNIT_SCOPE_KEY, 'single');
@@ -500,7 +571,11 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     [applyPortal, state?.unitScope],
   );
 
-  const unit = draftUnit ?? state?.units.find((u) => u.id === state.activeUnitId) ?? state?.units[0]!;
+  const unit =
+    draftUnit ??
+    state?.units.find((u) => u.id === state.activeUnitId) ??
+    state?.units[0] ??
+    PLACEHOLDER_UNIT;
   const isAllUnits = state?.unitScope === 'all' && (state?.units.length ?? 0) > 1;
 
   const value = useMemo(
@@ -531,6 +606,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
             createUnit: createUnitHandler,
             applyPortal,
             applyNetworkDetail,
+            healthSession,
           }
         : null,
     [
@@ -538,6 +614,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       unit,
       loading,
       error,
+      healthSession,
       loginWithPassword,
       loginWithTokens,
       loginWithOtp,

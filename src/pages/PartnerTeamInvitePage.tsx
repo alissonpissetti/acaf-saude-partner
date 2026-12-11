@@ -58,7 +58,7 @@ export function PartnerTeamInvitePage() {
     void fetchPartnerOnboardingPreview(token)
       .then((p) => {
         if (p.inviteKind === 'onboarding') {
-          window.location.replace(`/login/onboarding/${encodeURIComponent(token)}`);
+          window.location.replace(`/onboarding/${encodeURIComponent(token)}`);
           return;
         }
         setPreview({ networkId: p.networkId, networkName: p.networkName, inviteKind: p.inviteKind });

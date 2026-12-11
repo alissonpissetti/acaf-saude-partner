@@ -1,0 +1,134 @@
+.health-patient-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.health-patient-picker-hint {
+  margin: 0;
+}
+
+.health-patient-linked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.health-patient-linked-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--accent-strong, #1d4ed8);
+}
+
+.health-patient-linked-clear {
+  padding: 2px 8px;
+  min-height: auto;
+  font-size: 0.8125rem;
+}
+
+.health-patient-combobox {
+  position: relative;
+}
+
+.health-patient-combobox input {
+  width: 100%;
+  min-height: var(--form-control-min-height);
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.health-patient-combobox input:focus {
+  outline: 3px solid var(--accent-soft);
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.health-patient-suggestions {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgb(15 23 42 / 12%);
+}
+
+.health-patient-suggestions li {
+  margin: 0;
+}
+
+.health-patient-suggestions button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.health-patient-suggestions button:hover {
+  background: var(--accent-soft);
+}
+
+.health-patient-suggestion-name {
+  font-weight: 600;
+}
+
+.health-patient-suggestion-meta {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.health-patient-suggestion-badge {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--accent-strong, #1d4ed8);
+}
+
+.health-patient-suggestion-badge--muted {
+  color: var(--foreground-secondary);
+}
+
+.health-patient-suggestions-status {
+  padding: 8px 10px;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.health-patient-suggestions-error {
+  color: #b91c1c;
+}
+
+.health-patient-suggestions-custom button {
+  color: var(--foreground-secondary);
+  font-weight: 500;
+}
+
+.health-patient-contact-hint {
+  margin: 0;
+}

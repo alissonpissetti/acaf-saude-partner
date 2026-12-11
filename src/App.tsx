@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { useCallback } from 'react';
 import { getPartnerToken } from './api/auth';
 import { usePortal } from './portalContext';
@@ -8,7 +8,6 @@ import { LoginPage } from './pages/LoginPage';
 import { PartnerOnboardingPage } from './pages/PartnerOnboardingPage';
 import { PartnerTeamInvitePage } from './pages/PartnerTeamInvitePage';
 import { DashboardPage } from './pages/DashboardPage';
-import { DailyPassPage } from './pages/DailyPassPage';
 import { StudentsPage } from './pages/StudentsPage';
 import { FinancialStatementPage } from './pages/FinancialStatementPage';
 import { WithdrawalsPage } from './pages/WithdrawalsPage';
@@ -17,8 +16,14 @@ import { PixKeysPage } from './pages/PixKeysPage';
 import { ReceptionPage } from './pages/ReceptionPage';
 import { ModalitySchedulePage } from './pages/ModalitySchedulePage';
 import { UnitsPage } from './pages/UnitsPage';
+import { HealthMyProfilePage } from './pages/HealthMyProfilePage';
+import { ClinicProfessionalsPage } from './pages/ClinicProfessionalsPage';
+import { HealthClinicManagerRoute } from './components/HealthClinicManagerRoute';
+import { HealthProfessionalRoute } from './components/HealthProfessionalRoute';
 import { UnitEditPage } from './pages/UnitEditPage';
 import { NetworkEditPage } from './pages/NetworkEditPage';
+import { HealthVitrineRedirectPage } from './pages/HealthVitrineRedirectPage';
+import { IS_HEALTH_PORTAL } from './config';
 import { AtendimentoRedirect } from './pages/AtendimentoRedirect';
 import { unitEditPath } from './data/unitEditPaths';
 
@@ -45,6 +50,17 @@ function PartnerSupportShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function HealthUnitsListRoute() {
+  if (IS_HEALTH_PORTAL) {
+    return (
+      <HealthClinicManagerRoute>
+        <Navigate to="/cadastro/profissionais" replace />
+      </HealthClinicManagerRoute>
+    );
+  }
+  return <UnitsPage />;
+}
+
 function Protected({ children }: { children: React.ReactNode }) {
   const { state, loading } = usePortal();
   if (loading) {
@@ -64,6 +80,11 @@ function LegacyRedirect({ to }: { to: string }) {
   return <Navigate to={to} replace />;
 }
 
+function OnboardingLegacyRedirect() {
+  const { token } = useParams();
+  return <Navigate to={token ? `/onboarding/${token}` : '/onboarding'} replace />;
+}
+
 function LegacyUnitCadastroRedirect() {
   const { unit } = usePortal();
   return <Navigate to={unitEditPath(unit.id)} replace />;
@@ -73,8 +94,10 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/login/onboarding" element={<PartnerOnboardingPage />} />
-      <Route path="/login/onboarding/:token" element={<PartnerOnboardingPage />} />
+      <Route path="/onboarding" element={<PartnerOnboardingPage />} />
+      <Route path="/onboarding/:token" element={<PartnerOnboardingPage />} />
+      <Route path="/login/onboarding" element={<OnboardingLegacyRedirect />} />
+      <Route path="/login/onboarding/:token" element={<OnboardingLegacyRedirect />} />
       <Route path="/login/equipe/:token" element={<PartnerTeamInvitePage />} />
       <Route
         path="/"
@@ -89,11 +112,35 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="check-in" element={<ReceptionPage />} />
         <Route path="comercial/planos" element={<Navigate to="/comercial/agenda" replace />} />
-        <Route path="comercial/diarias" element={<DailyPassPage />} />
+        <Route path="comercial/diarias" element={<Navigate to="/comercial/agenda" replace />} />
         <Route path="comercial/agenda" element={<ModalitySchedulePage />} />
         <Route path="comercial/alunos" element={<StudentsPage />} />
-        <Route path="cadastro/rede" element={<NetworkEditPage />} />
-        <Route path="unidades" element={<UnitsPage />} />
+        <Route
+          path="cadastro/rede"
+          element={
+            <HealthClinicManagerRoute>
+              <NetworkEditPage />
+            </HealthClinicManagerRoute>
+          }
+        />
+        <Route
+          path="cadastro/perfil"
+          element={
+            <HealthProfessionalRoute>
+              <HealthMyProfilePage />
+            </HealthProfessionalRoute>
+          }
+        />
+        <Route
+          path="cadastro/profissionais"
+          element={
+            <HealthClinicManagerRoute>
+              <ClinicProfessionalsPage />
+            </HealthClinicManagerRoute>
+          }
+        />
+        <Route path="cadastro/vitrine" element={<HealthVitrineRedirectPage />} />
+        <Route path="unidades" element={<HealthUnitsListRoute />} />
         <Route path="unidades/:unitId" element={<UnitEditPage />} />
         <Route path="dados-cadastrais" element={<LegacyUnitCadastroRedirect />} />
         <Route path="financeiro/extrato" element={<FinancialStatementPage />} />
@@ -103,7 +150,7 @@ export default function App() {
         <Route path="atendimento" element={<AtendimentoRedirect />} />
         <Route path="estabelecimento" element={<LegacyRedirect to="/dados-cadastrais" />} />
         <Route path="planos" element={<LegacyRedirect to="/comercial/agenda" />} />
-        <Route path="diarias" element={<LegacyRedirect to="/comercial/diarias" />} />
+        <Route path="diarias" element={<LegacyRedirect to="/comercial/agenda" />} />
         <Route path="alunos" element={<LegacyRedirect to="/comercial/alunos" />} />
         <Route path="recepcao" element={<LegacyRedirect to="/check-in" />} />
         <Route path="repasses" element={<LegacyRedirect to="/financeiro/extrato" />} />

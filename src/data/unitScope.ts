@@ -1,4 +1,6 @@
 import type { GymUnit } from '../api/client';
+import { IS_HEALTH_PORTAL } from '../config';
+import { healthAtendimentoCopy } from './portalCopy';
 import type { UnitScope } from '../types';
 
 export function unitDisplayName(units: GymUnit[], unitId: string): string {
@@ -11,7 +13,9 @@ export function scopeSummary(state: {
   activeUnitId: string;
 }): string {
   if (state.unitScope === 'all') {
-    return `Todas as unidades (${state.units.length})`;
+    return IS_HEALTH_PORTAL
+      ? healthAtendimentoCopy.scopeAllSummary(state.units.length)
+      : `Todas as unidades (${state.units.length})`;
   }
   return unitDisplayName(state.units, state.activeUnitId);
 }

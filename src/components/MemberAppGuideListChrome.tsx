@@ -1,3 +1,4 @@
+import { IS_HEALTH_PORTAL } from '../config';
 import './MemberAppGuideListChrome.css';
 
 type GuideListHeaderProps = {
@@ -5,9 +6,14 @@ type GuideListHeaderProps = {
 };
 
 export function MemberAppGuideListHeader({ unitCount }: GuideListHeaderProps) {
-  const title = `${
-    unitCount === 1 ? '1 unidade' : `${unitCount} unidades`
-  } perto de você · ordem por distância`;
+  const countLabel = IS_HEALTH_PORTAL
+    ? unitCount === 1
+      ? '1 atendimento'
+      : `${unitCount} atendimentos`
+    : unitCount === 1
+      ? '1 unidade'
+      : `${unitCount} unidades`;
+  const title = `${countLabel} perto de você · ordem por distância`;
 
   return (
     <header className="member-app-guide-list-header">

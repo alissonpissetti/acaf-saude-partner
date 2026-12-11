@@ -14,10 +14,16 @@ npm run dev
 - URL padrão: `http://127.0.0.1:5177`
 - Variáveis: `VITE_API_PROXY_TARGET` (proxy `/api`), `VITE_MOVLY_VERTICAL=health` (default implícito no build deste app)
 
+## Onboarding (clínica / profissional)
+
+- **Sem token:** [http://127.0.0.1:5177/onboarding](http://127.0.0.1:5177/onboarding) — recuperação por CNPJ (mesmo fluxo da academia).
+- **Com convite:** `http://127.0.0.1:5177/onboarding/{token}` (o admin gera o link para redes `movlyVertical: health`).
+- Na API, defina `PARTNER_HEALTH_PORTAL_PUBLIC_URL=http://127.0.0.1:5177` no `.env` para os e-mails e o painel admin montarem o link correto.
+
 ## Operação (MVP)
 
 1. No **acaf-adm**, crie ou edite uma rede com vertical **Saúde (movly.saúde)** e cadastre unidades (sem UI de planos de assinatura).
-2. No portal: **Agenda** (grade semanal + exceções) → **Diárias** (preço por janela/dia/especialidade) → **Atendimento** (check-in de diária, igual academia).
+2. No portal: **Agenda** (grade semanal + exceções) → **Profissionais** (preço da consulta no app) → **Atendimento** (check-in da consulta agendada).
 3. Horários com vaga na agenda alimentam, na fase 2 do app, `GET /units/:unitId/modality-availability` e reservas.
 
 ## Deploy
@@ -32,8 +38,8 @@ npm run dev
 |-------|----------|
 | Login com usuário de rede `health` | Bootstrap/portal só com unidades saúde |
 | Agenda: criar slot semanal + exceção | Persiste via API `modality-slots` / overrides |
-| Diárias: faixa por horário + especialidade | Salva `dailyPassPricingRules` |
-| Atendimento: validar código diária | Mesmo fluxo `check-ins/validate` da academia |
+| Preço por profissional (consulta) | Admin/portal saúde · sem tela «Diárias» do Wellness |
+| Atendimento: validar código da consulta | Mesmo fluxo `check-ins/validate` da academia (motor de diária avulsa) |
 | Rede fitness no portal academia (`vertical=fitness`) | Regressão: planos e unidades gym intactos |
 
 ## Spec automatizada (API)

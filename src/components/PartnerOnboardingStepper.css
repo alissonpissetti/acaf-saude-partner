@@ -84,6 +84,32 @@
   line-height: 1;
 }
 
+.onb-stepper-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+
+.onb-stepper-hit:hover .onb-stepper-marker {
+  border-color: var(--accent);
+}
+
+.onb-stepper-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
 .onb-stepper-label {
   display: block;
   width: 100%;

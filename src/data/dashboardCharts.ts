@@ -1,3 +1,4 @@
+import { IS_HEALTH_PORTAL } from '../config';
 import type { CheckInLogEntry, GymStudent, GymUnit, MonthlyPayout } from '../types';
 import { enrichedConsolidatedPayoutHistory, type HistoryRow } from './payoutHistory';
 import { payoutGrossSummary } from './payoutGross';
@@ -66,6 +67,16 @@ export function buildRevenueTrend(
 }
 
 export function buildCompositionSlices(dailyGross: number, connectGross: number): CompositionSlice[] {
+  if (IS_HEALTH_PORTAL) {
+    return [
+      {
+        key: 'daily',
+        label: 'Consultas avulsas',
+        value: dailyGross,
+        color: DAILY_COLOR,
+      },
+    ];
+  }
   return [
     { key: 'daily', label: 'Diárias', value: dailyGross, color: DAILY_COLOR },
     { key: 'connect', label: 'Planos', value: connectGross, color: CONNECT_COLOR },

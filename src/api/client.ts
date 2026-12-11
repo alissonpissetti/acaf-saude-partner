@@ -373,13 +373,28 @@ export async function saveModalitySlots(
   });
 }
 
+export type GoogleSyncSlotPayload = {
+  occurrenceDate: string;
+  slotTemplateId?: string;
+  overrideId?: string;
+  occurrenceKey?: string;
+  /** Remover evento amarelo no Google (marcar livre / tirar extra do dia). */
+  removeFromGoogle?: boolean;
+};
+
 export async function saveModalitySlotOverrides(
   unitId: string,
   overrides: ModalitySlotOverride[],
-): Promise<ModalitySlotsPayload> {
+  options?: { googleSyncSlot?: GoogleSyncSlotPayload },
+): Promise<
+  ModalitySlotsPayload & { googleCalendarSynced?: boolean; googleSyncError?: string }
+> {
   return apiFetch(`/api/units/${unitId}/modality-slot-overrides`, {
     method: 'PUT',
-    body: JSON.stringify({ overrides }),
+    body: JSON.stringify({
+      overrides,
+      googleSyncSlot: options?.googleSyncSlot,
+    }),
   });
 }
 

@@ -6,6 +6,10 @@ import {
   PARTNER_ONBOARDING_EMAIL_EXISTS_CODE,
   PARTNER_ONBOARDING_PHONE_EXISTS_CODE,
 } from './http';
+import {
+  healthLegalTermsApiSegment,
+  type HealthLegalTermsVariant,
+} from '../data/healthLegalTerms';
 
 const TOKEN_KEY = 'connect_partner_token';
 const USER_KEY = 'connect_partner_user';
@@ -83,9 +87,11 @@ export type PartnerOnboardingPreview = {
   networkId: string;
   networkName: string;
   expiresAt: string;
-  inviteKind?: 'onboarding' | 'team';
+  inviteKind?: 'onboarding' | 'team' | string;
   suggestedPartnerContactName?: string | null;
   suggestedPartnerContactEmail?: string | null;
+  healthInviteTarget?: 'clinic_manager' | 'clinic_professional' | 'solo_professional';
+  professionalDisplayName?: string | null;
 };
 
 export async function fetchPartnerOnboardingPreview(token: string): Promise<PartnerOnboardingPreview> {
@@ -313,6 +319,58 @@ export async function acceptPartnerOnboardingTerms(
   if (!token) throw new Error('Sessão expirada.');
 
   const res = await fetch(apiUrl('/api/partner/legal-terms/onboarding/accept'), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(await parseApiError(res, 'Não foi possível registrar o aceite.'));
+  }
+  return res.json() as Promise<PartnerTermsAcceptanceStatus>;
+}
+
+function healthLegalTermsPath(variant: HealthLegalTermsVariant, suffix: string): string {
+  return `/api/partner/legal-terms/${healthLegalTermsApiSegment(variant)}${suffix}`;
+}
+
+export async function fetchHealthOnboardingRenderedLegalTerms(
+  variant: HealthLegalTermsVariant,
+): Promise<PartnerOnboardingLegalTerms> {
+  const token = getPartnerToken();
+  if (!token) throw new Error('Sessão expirada.');
+
+  const res = await fetch(apiUrl(healthLegalTermsPath(variant, '/render')), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(await parseApiError(res, 'Não foi possível carregar a minuta.'));
+  }
+  return res.json() as Promise<PartnerOnboardingLegalTerms>;
+}
+
+export async function fetchHealthOnboardingTermsAcceptance(
+  variant: HealthLegalTermsVariant,
+): Promise<PartnerTermsAcceptanceStatus> {
+  const token = getPartnerToken();
+  if (!token) throw new Error('Sessão expirada.');
+
+  const res = await fetch(apiUrl(healthLegalTermsPath(variant, '/acceptance')), {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(await parseApiError(res, 'Não foi possível verificar o aceite.'));
+  }
+  return res.json() as Promise<PartnerTermsAcceptanceStatus>;
+}
+
+export async function acceptHealthOnboardingTerms(
+  variant: HealthLegalTermsVariant,
+  payload: PartnerOnboardingTermsAcceptPayload,
+): Promise<PartnerTermsAcceptanceStatus> {
+  const token = getPartnerToken();
+  if (!token) throw new Error('Sessão expirada.');
+
+  const res = await fetch(apiUrl(healthLegalTermsPath(variant, '/accept')), {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

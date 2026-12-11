@@ -37,7 +37,48 @@ function parseTimeMinutes(value: string): number {
   return h * 60 + m;
 }
 
-function buildOccurrenceKey(input: {
+function intervalContainedIn(
+  innerStart: string,
+  innerEnd: string,
+  outerStart: string,
+  outerEnd: string,
+): boolean {
+  const i0 = parseTimeMinutes(innerStart);
+  const i1 = parseTimeMinutes(innerEnd);
+  const o0 = parseTimeMinutes(outerStart);
+  const o1 = parseTimeMinutes(outerEnd);
+  return i0 >= o0 && i1 <= o1 && (i0 > o0 || i1 < o1);
+}
+
+/** Remove faixas «extra» totalmente dentro de outra faixa do mesmo dia (evita duas linhas 9–10 e 9:10–9:40). */
+export function stripExtraOverridesContainedInInterval(
+  overrides: ModalitySlotOverride[],
+  date: string,
+  outerStart: string,
+  outerEnd: string,
+): ModalitySlotOverride[] {
+  return overrides.filter((o) => {
+    if (o.kind !== 'extra' || o.date !== date) return true;
+    return !intervalContainedIn(o.startTime, o.endTime, outerStart, outerEnd);
+  });
+}
+
+/** Esconde linhas da grade contidas em outra faixa maior no mesmo dia. */
+export function collapseContainedDaySlotRows(date: string, rows: DaySlotRow[]): DaySlotRow[] {
+  const drop = new Set<string>();
+  for (const outer of rows) {
+    for (const inner of rows) {
+      if (inner.occurrenceKey === outer.occurrenceKey) continue;
+      if (intervalContainedIn(inner.startTime, inner.endTime, outer.startTime, outer.endTime)) {
+        drop.add(inner.occurrenceKey);
+      }
+    }
+  }
+  if (!drop.size) return rows;
+  return rows.filter((r) => !drop.has(r.occurrenceKey));
+}
+
+export function buildOccurrenceKey(input: {
   occurrenceDate: string;
   startTime: string;
   endTime: string;
@@ -59,7 +100,7 @@ function findPatchOverride(
   );
 }
 
-function isCancelled(
+export function isSlotCancelledOnDate(
   overrides: ModalitySlotOverride[],
   date: string,
   templateId: string,
@@ -67,6 +108,47 @@ function isCancelled(
   return overrides.some(
     (o) => o.kind === 'cancel' && o.date === date && o.slotTemplateId === templateId,
   );
+}
+
+function isCancelled(
+  overrides: ModalitySlotOverride[],
+  date: string,
+  templateId: string,
+): boolean {
+  return isSlotCancelledOnDate(overrides, date, templateId);
+}
+
+export type BlockedDaySlot = {
+  slotTemplateId: string;
+  occurrenceDate: string;
+  startTime: string;
+  endTime: string;
+  modality: string;
+  instructorName?: string;
+};
+
+/** Faixas da grade semanal neste dia que foram bloqueadas (exceção cancel). */
+export function blockedTemplateSlotsForDate(
+  date: string,
+  templates: ModalitySlotTemplate[],
+  overrides: ModalitySlotOverride[],
+): BlockedDaySlot[] {
+  const dayKey = dayKeyFromDate(date);
+  const blocked: BlockedDaySlot[] = [];
+  for (const template of templates) {
+    if (!template.active || template.dayOfWeek !== dayKey) continue;
+    if (!isSlotCancelledOnDate(overrides, date, template.id)) continue;
+    const patch = findPatchOverride(overrides, date, template.id);
+    blocked.push({
+      slotTemplateId: template.id,
+      occurrenceDate: date,
+      startTime: patch?.startTime ?? template.startTime,
+      endTime: patch?.endTime ?? template.endTime,
+      modality: template.modality,
+      instructorName: patch?.instructorName ?? template.instructorName,
+    });
+  }
+  return blocked.sort((a, b) => parseTimeMinutes(a.startTime) - parseTimeMinutes(b.startTime));
 }
 
 export function expandOccurrencesForDate(
@@ -154,10 +236,18 @@ export function reservationsForOccurrence(
   return reservations.filter(base);
 }
 
+export type HealthSlotBooking = {
+  appointmentId: string;
+  patientName: string;
+  specialty: string;
+};
+
 export type DaySlotRow = ModalityOccurrence & {
   booked: number;
   available: number;
   reservations: ModalityReservation[];
+  /** Consultas Movly (portal saúde) neste horário da grade. */
+  healthBookings?: HealthSlotBooking[];
 };
 
 export type DayVagaFlowRow = {

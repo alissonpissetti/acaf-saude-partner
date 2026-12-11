@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import type { OnboardingStepPersistHandle } from './onboardingStepPersist';
 import { fetchPortal, patchUnit, unitPatchWithoutPhotos } from '../../api/client';
 import { UnitAddressFields } from '../../components/UnitAddressFields';
 import { unitToAddressForm, type UnitAddressForm } from '../../data/address';
 import type { GymUnit } from '../../types';
+import { unitPortalCopy } from '../../data/portalCopy';
 import { usePortal } from '../../portalContext';
 
 type Props = {
   onFinish: () => void;
   onSkip: () => void;
+  onBack?: () => void;
 };
 
 function cloneUnit(unit: GymUnit): GymUnit {
@@ -20,7 +23,8 @@ function cloneUnit(unit: GymUnit): GymUnit {
   };
 }
 
-export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
+export const PartnerOnboardingUnitsStep = forwardRef<OnboardingStepPersistHandle, Props>(
+  function PartnerOnboardingUnitsStep({ onFinish, onSkip, onBack }, ref) {
   const { state } = usePortal();
   const [units, setUnits] = useState<GymUnit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +40,7 @@ export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
       setUnits(portal.units.map(cloneUnit));
       setIndex(0);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível carregar as unidades.');
+      setError(e instanceof Error ? e.message : unitPortalCopy.loadError);
     } finally {
       setLoading(false);
     }
@@ -72,12 +76,16 @@ export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
       await patchUnit(current.id, unitPatchWithoutPhotos(current), 'single');
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível salvar a unidade.');
+      setError(e instanceof Error ? e.message : unitPortalCopy.saveError);
       return false;
     } finally {
       setBusy(false);
     }
   };
+
+  useImperativeHandle(ref, () => ({
+    persistChanges: () => saveCurrent(),
+  }));
 
   const onSaveAndNext = async () => {
     const ok = await saveCurrent();
@@ -93,11 +101,11 @@ export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
 
   return (
     <div className="onb-step-body onb-wizard-card">
-      <p className="onb-step-kicker">Passo 3 de 3 · opcional</p>
-      <h2 className="onb-step-title">Dados das unidades</h2>
+      <p className="onb-step-kicker">{unitPortalCopy.onboardingKicker}</p>
+      <h2 className="onb-step-title">{unitPortalCopy.onboardingTitle}</h2>
       <p className="onb-step-lead">
-        Revise como cada unidade da <strong>{networkName}</strong> aparece no app (nome, descrição e endereço).
-        Fotos, horários e modalidades você ajusta depois em <strong>Unidades</strong> no portal.
+        {unitPortalCopy.onboardingLeadBefore} <strong>{networkName}</strong> {unitPortalCopy.onboardingLeadAfter}{' '}
+        <strong>{unitPortalCopy.onboardingPortalSection}</strong> no portal.
       </p>
 
       {error ? (
@@ -107,14 +115,14 @@ export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
       ) : null}
 
       {loading ? (
-        <p className="muted">Carregando unidades…</p>
+        <p className="muted">{unitPortalCopy.loadingMany}</p>
       ) : total === 0 ? (
-        <p className="muted">Nenhuma unidade encontrada. Continue para o portal.</p>
+        <p className="muted">{unitPortalCopy.emptyMany}</p>
       ) : (
         <>
           {total > 1 ? (
             <p className="onb-unit-progress" aria-live="polite">
-              Unidade <strong>{index + 1}</strong> de <strong>{total}</strong>
+              {unitPortalCopy.progressPrefix} <strong>{index + 1}</strong> de <strong>{total}</strong>
               {current ? <> · {current.unitName}</> : null}
             </p>
           ) : null}
@@ -122,7 +130,7 @@ export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
           {current ? (
             <div className="onb-unit-form">
               <div className="field">
-                <label htmlFor="onb-unit-name">Nome da unidade</label>
+                <label htmlFor="onb-unit-name">{unitPortalCopy.nameField}</label>
                 <input
                   id="onb-unit-name"
                   value={current.unitName}
@@ -131,7 +139,7 @@ export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
                 />
               </div>
               <div className="field">
-                <label htmlFor="onb-unit-desc">Descrição para os alunos</label>
+                <label htmlFor="onb-unit-desc">{unitPortalCopy.descriptionField}</label>
                 <textarea
                   id="onb-unit-desc"
                   rows={3}
@@ -145,12 +153,22 @@ export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
             </div>
           ) : null}
 
-          <div className="onb-step-actions">
+          <div className="onb-step-actions onb-step-actions--with-back">
+            {onBack ? (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={locked}
+                onClick={() => void saveCurrent().then((ok) => ok && onBack())}
+              >
+                Voltar
+              </button>
+            ) : null}
             <button type="button" className="btn btn-primary" disabled={locked || !current} onClick={() => void onSaveAndNext()}>
               {busy
                 ? 'Salvando…'
                 : index < total - 1
-                  ? 'Salvar e próxima unidade'
+                  ? unitPortalCopy.saveNext
                   : 'Salvar e ir para o portal'}
             </button>
             <button type="button" className="btn btn-secondary" disabled={locked} onClick={onSkip}>
@@ -169,4 +187,4 @@ export function PartnerOnboardingUnitsStep({ onFinish, onSkip }: Props) {
       ) : null}
     </div>
   );
-}
+});

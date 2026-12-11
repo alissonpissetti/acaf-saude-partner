@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { MemberAppGymPreview } from '../components/MemberAppGymPreview';
+import { useEffect, useRef } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PhotoUploadSection } from '../components/PhotoUploadSection';
 import { UnitAddressFields } from '../components/UnitAddressFields';
 import { UnitScopeBanner } from '../components/UnitSwitcher';
@@ -15,12 +14,14 @@ import {
   weeklyScheduleFromUnit,
 } from '../data/weeklySchedule';
 import { IS_HEALTH_PORTAL } from '../config';
+import { isHealthClinicManager, professionalMayEditUnit } from '../data/healthPortalAudience';
+import { healthAtendimentoCopy, unitPortalCopy } from '../data/portalCopy';
 import { useFlash } from '../flashContext';
 import { usePortal } from '../portalContext';
 import './UnitEditPage.css';
 
 const TABS: { id: UnitEditTab; label: string }[] = [
-  { id: 'dados', label: 'Dados da unidade' },
+  { id: 'dados', label: unitPortalCopy.dadosTab },
   { id: 'endereco', label: 'Endereço' },
   { id: 'horario', label: 'Horário' },
   { id: 'fotos', label: 'Fotos' },
@@ -32,7 +33,18 @@ export function UnitEditPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { state, unit, selectUnit, updateUnit, saveUnit } = usePortal();
+  const { state, unit, selectUnit, updateUnit, saveUnit, healthSession } = usePortal();
+  const managerView = IS_HEALTH_PORTAL && isHealthClinicManager(healthSession);
+  const listNav = IS_HEALTH_PORTAL
+    ? managerView
+      ? { to: '/cadastro/profissionais', label: 'Profissionais' }
+      : { to: '/cadastro/perfil', label: 'Meu perfil' }
+    : { to: '/unidades', label: unitPortalCopy.editBreadcrumb };
+  const pageTitle = IS_HEALTH_PORTAL
+    ? managerView
+      ? 'Configurar atendimento no app'
+      : healthAtendimentoCopy.menuVitrine
+    : unitPortalCopy.editTitle;
   const flash = useFlash();
   const syncedRef = useRef(false);
   const modalityCatalog = getModalityCatalog();
@@ -41,11 +53,6 @@ export function UnitEditPage() {
   const listedUnit = state.units.find((u) => u.id === unitId);
   const weeklySchedule = weeklyScheduleFromUnit(unit);
   const addressForm = unitToAddressForm(unit);
-  const previewUnits = useMemo(
-    () => state.units.map((u) => (u.id === unit.id ? unit : u)),
-    [state.units, unit],
-  );
-
   useEffect(() => {
     if (!unitId) return;
     if (state.activeUnitId === unitId) {
@@ -77,16 +84,20 @@ export function UnitEditPage() {
 
   const onSave = async () => {
     await saveUnit();
-    flash.success('Unidade atualizada.');
+    flash.success(unitPortalCopy.saveSuccess);
   };
+
+  if (IS_HEALTH_PORTAL && unitId && !professionalMayEditUnit(healthSession, unitId)) {
+    return <Navigate to="/" replace />;
+  }
 
   if (!listedUnit) {
     return (
       <div className="page-stack">
         <UnitScopeBanner />
-        <p className="units-error">Unidade não encontrada.</p>
-        <Link to="/unidades" className="btn btn-secondary">
-          Voltar para unidades
+        <p className="units-error">{unitPortalCopy.notFound}</p>
+        <Link to={listNav.to} className="btn btn-secondary">
+          Voltar
         </Link>
       </div>
     );
@@ -96,7 +107,7 @@ export function UnitEditPage() {
     return (
       <div className="page-stack">
         <UnitScopeBanner />
-        <p className="page-subtitle">Carregando unidade…</p>
+        <p className="page-subtitle">{unitPortalCopy.loadingOne}</p>
       </div>
     );
   }
@@ -107,24 +118,23 @@ export function UnitEditPage() {
       <header className="unit-edit-header">
         <div>
           <nav className="unit-edit-breadcrumbs" aria-label="Navegação">
-            <Link to="/unidades">Unidades</Link>
+            <Link to={listNav.to}>{listNav.label}</Link>
             <span aria-hidden> / </span>
             <span>{unit.unitName}</span>
           </nav>
-          <h1 className="page-title">Editar unidade</h1>
+          <h1 className="page-title">{pageTitle}</h1>
           <p className="page-subtitle">
-            {formatUnitLocation(unit)} — edite à esquerda; à direita, a prévia do app atualiza em tempo
-            real.
+            {formatUnitLocation(unit)} — {unitPortalCopy.editSubtitle}
           </p>
         </div>
-        <Link to="/unidades" className="btn btn-secondary">
-          Voltar para unidades
+        <Link to={listNav.to} className="btn btn-secondary">
+          Voltar
         </Link>
       </header>
 
       <div className="unit-edit-layout">
       <section className="card unit-edit-panel">
-        <div className="unit-edit-tabs" role="tablist" aria-label="Seções da unidade">
+        <div className="unit-edit-tabs" role="tablist" aria-label={unitPortalCopy.tabsAria}>
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -143,14 +153,14 @@ export function UnitEditPage() {
           {activeTab === 'dados' ? (
             <div className="unit-edit-tab-panel" role="tabpanel">
               <div className="field">
-                <label>Nome da unidade</label>
+                <label>{unitPortalCopy.nameField}</label>
                 <input
                   value={unit.unitName}
                   onChange={(ev) => updateUnit({ unitName: ev.target.value })}
                 />
               </div>
               <div className="field">
-                <label>Descrição para os alunos</label>
+                <label>{unitPortalCopy.descriptionLabel}</label>
                 <textarea
                   rows={4}
                   value={unit.description}
@@ -189,11 +199,10 @@ export function UnitEditPage() {
           {activeTab === 'modalidades' ? (
             <div className="unit-edit-tab-panel" role="tabpanel">
               <p className="unit-edit-modalities-lead">
-                Marque o que a unidade oferece de fato. Essa lista alimenta{' '}
+                Marque o que {IS_HEALTH_PORTAL ? 'este atendimento' : 'a unidade'} oferece de fato. Essa lista alimenta{' '}
                 {IS_HEALTH_PORTAL ? (
                   <>
-                    <Link to="/comercial/diarias">Diárias</Link> e{' '}
-                    <Link to="/comercial/agenda">Agenda</Link>.
+                    a <Link to="/comercial/agenda">agenda</Link> e o preço definido em cada profissional.
                   </>
                 ) : (
                   <>
@@ -227,7 +236,7 @@ export function UnitEditPage() {
               {unit.modalities.length === 0 && (
                 <p className="establishment-modalities-empty">
                   {IS_HEALTH_PORTAL
-                    ? 'Nenhuma especialidade ainda. Selecione abaixo antes de configurar diárias e agenda.'
+                    ? 'Nenhuma especialidade ainda. Selecione abaixo antes de montar a agenda.'
                     : 'Nenhuma modalidade ainda. Selecione abaixo antes de configurar planos ou diárias.'}
                 </p>
               )}
@@ -261,29 +270,14 @@ export function UnitEditPage() {
           </div>
         </div>
       </section>
-
-      <aside className="unit-edit-preview-aside" aria-labelledby="unit-app-preview-heading">
-        <h2 id="unit-app-preview-heading" className="visually-hidden">
-          Prévia no app Movly
-        </h2>
-        <MemberAppGymPreview
-          networkName={state.networkName}
-          logoUrl={state.networkLogoUrl}
-          units={previewUnits}
-          networkSocial={state.networkSocial}
-          initialScreen="unit"
-          focusUnitId={unit.id}
-          footer={null}
-        />
-      </aside>
       </div>
 
       <p className="toast-hint">
         Salve após alterar cada seção.{' '}
         {IS_HEALTH_PORTAL ? (
           <>
-            Especialidades alimentam <Link to="/comercial/diarias">Diárias</Link> e{' '}
-            <Link to="/comercial/agenda">Agenda</Link>.
+            Especialidades alimentam a <Link to="/comercial/agenda">Agenda</Link>; o preço da consulta fica em{' '}
+            <Link to="/cadastro/profissionais">Profissionais</Link>.
           </>
         ) : (
           <>

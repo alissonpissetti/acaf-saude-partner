@@ -53,7 +53,7 @@ export function NetworkEditPage() {
       setName(updated.name);
       setSocial({ ...emptyNetworkSocialContacts(), ...updated.social });
       setLogoUrl(updated.logoUrl);
-      flash.success('Dados da rede salvos.');
+      flash.success('Dados da clínica salvos.');
     } catch (e) {
       flash.error(e instanceof Error ? e.message : 'Não foi possível salvar.');
     } finally {
@@ -86,10 +86,11 @@ export function NetworkEditPage() {
 
       <header className="network-edit-header">
         <div>
-          <h1 className="page-title">Rede</h1>
-          <p className="network-edit-lead">
-            Nome exibido aos alunos, logo e contatos públicos da sua rede. À direita, veja como rede e
-            unidades aparecem na tela da rede no app Movly (atualiza conforme você edita).
+          <h1 className="page-title">Clínica</h1>
+          <p className="page-subtitle network-edit-lead">
+            Nome, logo e contatos públicos que os pacientes veem no app movly.saúde. A prévia ao lado
+            atualiza em tempo real — a lista de profissionais você gerencia em{' '}
+            <strong>Cadastro → Profissionais</strong>.
           </p>
         </div>
       </header>
@@ -110,68 +111,85 @@ export function NetworkEditPage() {
       ) : null}
 
       {!loadError && (
-        <section className="panel network-edit-panel">
+        <section className="card network-edit-panel">
           <div className="panel-body network-edit-split">
             {loading ? (
-              <p className="muted">Carregando…</p>
+              <p className="muted network-edit-loading">Carregando dados da clínica…</p>
             ) : (
               <>
-              <form className="network-edit-form" onSubmit={(ev) => void onSubmit(ev)}>
-                <NetworkLogoUploadRow
-                  logoUrl={logoUrl}
-                  disabled={saving}
-                  onUpload={onLogoUpload}
-                  onLocalError={(msg) => flash.error(msg)}
-                />
-
-                <div className="field network-edit-field-full">
-                  <label htmlFor="network-name">Nome da rede</label>
-                  <input
-                    id="network-name"
-                    value={name}
-                    onChange={(ev) => setName(ev.target.value)}
-                    required
-                    minLength={2}
-                    disabled={saving}
-                    placeholder="Nome fantasia da rede"
-                  />
-                </div>
-
-                <h2 className="network-edit-section-title">Contatos e redes</h2>
-                <div className="network-edit-grid">
-                  {NETWORK_SOCIAL_FIELD_DEFS.map(({ key, label, placeholder }) => (
-                    <div key={key} className="field">
-                      <label htmlFor={`network-social-${key}`}>{label}</label>
-                      <input
-                        id={`network-social-${key}`}
-                        value={social[key]}
-                        onChange={(ev) => setSocialField(key, ev.target.value)}
-                        placeholder={placeholder}
+                <form className="network-edit-form" onSubmit={(ev) => void onSubmit(ev)}>
+                  <section className="network-edit-block" aria-labelledby="network-edit-identity-title">
+                    <h2 id="network-edit-identity-title" className="network-edit-section-title">
+                      Identidade no app
+                    </h2>
+                    <p className="network-edit-block-lead muted">
+                      Logo quadrada e nome fantasia exibidos na página da clínica no movly.saúde.
+                    </p>
+                    <div className="network-edit-identity">
+                      <NetworkLogoUploadRow
+                        logoUrl={logoUrl}
                         disabled={saving}
+                        onUpload={onLogoUpload}
+                        onLocalError={(msg) => flash.error(msg)}
                       />
+                      <div className="field network-edit-field-full">
+                        <label htmlFor="network-name">Nome da clínica</label>
+                        <input
+                          id="network-name"
+                          value={name}
+                          onChange={(ev) => setName(ev.target.value)}
+                          required
+                          minLength={2}
+                          disabled={saving}
+                          placeholder="Como os pacientes reconhecem a clínica"
+                        />
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  </section>
 
-                <div className="network-edit-actions">
-                  <button type="submit" className="btn btn-primary" disabled={saving}>
-                    {saving ? 'Salvando…' : 'Salvar alterações'}
-                  </button>
-                </div>
-              </form>
+                  <section className="network-edit-block" aria-labelledby="network-edit-social-title">
+                    <h2 id="network-edit-social-title" className="network-edit-section-title">
+                      Contatos e redes
+                    </h2>
+                    <p className="network-edit-block-lead muted">
+                      Opcional — aparecem na ficha da clínica para pacientes entrarem em contato.
+                    </p>
+                    <div className="network-edit-grid">
+                      {NETWORK_SOCIAL_FIELD_DEFS.map(({ key, label, placeholder }) => (
+                        <div key={key} className="field">
+                          <label htmlFor={`network-social-${key}`}>{label}</label>
+                          <input
+                            id={`network-social-${key}`}
+                            value={social[key]}
+                            onChange={(ev) => setSocialField(key, ev.target.value)}
+                            placeholder={placeholder}
+                            disabled={saving}
+                            autoComplete="off"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
 
-              <aside className="network-edit-preview-aside" aria-labelledby="network-app-preview-heading">
-                <h2 id="network-app-preview-heading" className="visually-hidden">
-                  Prévia no app Movly
-                </h2>
-                <MemberAppGymPreview
-                  networkName={name}
-                  logoUrl={logoUrl}
-                  units={state.units}
-                  networkSocial={social}
-                  initialScreen="unit"
-                />
-              </aside>
+                  <div className="network-edit-actions">
+                    <button type="submit" className="btn btn-primary" disabled={saving}>
+                      {saving ? 'Salvando…' : 'Salvar alterações'}
+                    </button>
+                  </div>
+                </form>
+
+                <aside className="network-edit-preview-aside" aria-labelledby="network-app-preview-heading">
+                  <p id="network-app-preview-heading" className="network-edit-preview-kicker">
+                    Prévia no app
+                  </p>
+                  <MemberAppGymPreview
+                    networkName={name.trim() || 'Sua clínica'}
+                    logoUrl={logoUrl}
+                    units={state.units}
+                    networkSocial={social}
+                    initialScreen="network"
+                  />
+                </aside>
               </>
             )}
           </div>
