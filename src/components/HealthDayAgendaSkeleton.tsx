@@ -35,19 +35,19 @@ export function HealthDayAgendaSkeleton() {
                     />
                   </div>
                   <div className="health-day-timeline-body">
-                    <motionLine className="health-day-agenda-skeleton-title" />
+                    <MotionLine className="health-day-agenda-skeleton-title" />
                     {rowIndex === 0 ? (
-                      <motionLine className="health-day-agenda-skeleton-sub" />
+                      <MotionLine className="health-day-agenda-skeleton-sub" />
                     ) : null}
                   </div>
                   <div className="health-day-timeline-actions" aria-hidden>
                     {rowIndex === 0 ? (
                       <>
-                        <motionLine className="health-day-agenda-skeleton-icon" />
-                        <motionLine className="health-day-agenda-skeleton-icon" />
+                        <MotionLine className="health-day-agenda-skeleton-icon" />
+                        <MotionLine className="health-day-agenda-skeleton-icon" />
                       </>
                     ) : (
-                      <motionLine className="health-day-agenda-skeleton-icon" />
+                      <MotionLine className="health-day-agenda-skeleton-icon" />
                     )}
                   </div>
                 </li>
@@ -66,6 +66,6 @@ function hourRangeLabel(hour: number): string {
   return `${pad(hour)}:00–${pad(hour + 1)}:00`;
 }
 
-function motionLine({ className }: { className: string }) {
+function MotionLine({ className }: { className: string }) {
   return <div className={`health-skeleton-line ${className}`} />;
 }

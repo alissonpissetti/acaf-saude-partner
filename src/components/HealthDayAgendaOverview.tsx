@@ -69,8 +69,8 @@ export function HealthDayAgendaOverview({
   canBookAppointments = false,
   onBookSlot,
   onBlockSlot,
-  onUnblockSlot,
-  onMarkTimeRangeAsFree,
+  onUnblockSlot: _onUnblockSlot,
+  onMarkTimeRangeAsFree: _onMarkTimeRangeAsFree,
   onAddSlotToGrade,
   onChanged,
 }: Props) {
@@ -174,13 +174,10 @@ export function HealthDayAgendaOverview({
                       item={item}
                       hour={block.hour}
                       inHourBlock
-                      condensed={block.condensed}
                     canCancel={canCancelAppointments}
                     canManageSlots={canManageSlots}
                     onCancel={onCancel}
                     onBlockSlot={onBlockSlot}
-                      onUnblockSlot={onUnblockSlot}
-                      onMarkTimeRangeAsFree={onMarkTimeRangeAsFree}
                       onAddSlotToGrade={onAddSlotToGrade}
                       onRescheduleAppointment={
                         canCancelAppointments
@@ -252,7 +249,6 @@ export function AgendaStatsBar({ stats }: { stats: ReturnType<typeof healthDayTi
 function emitMarkFree(
   item: HealthDayTimelineItem,
   onMarkSlot: (ref: HealthDaySlotRef) => void,
-  onMarkRange?: (range: { startTime: string; endTime: string }) => void,
 ) {
   if (item.kind !== 'slot') return;
   const slot = item.row;
@@ -400,13 +396,10 @@ function HealthTimelineRow({
   item,
   hour = 0,
   inHourBlock = false,
-  condensed = false,
   canCancel,
   canManageSlots,
   onCancel,
   onBlockSlot,
-  onUnblockSlot,
-  onMarkTimeRangeAsFree,
   onAddSlotToGrade,
   onRescheduleAppointment,
 }: {
@@ -414,13 +407,10 @@ function HealthTimelineRow({
   item: HealthDayTimelineItem;
   hour?: number;
   inHourBlock?: boolean;
-  condensed?: boolean;
   canCancel: boolean;
   canManageSlots: boolean;
   onCancel: (id: string) => void;
   onBlockSlot: (ref: HealthDaySlotRef) => void;
-  onUnblockSlot: (ref: HealthDaySlotRef) => void;
-  onMarkTimeRangeAsFree?: (range: { startTime: string; endTime: string }) => void;
   onAddSlotToGrade?: (range: { startTime: string; endTime: string }) => void;
   onRescheduleAppointment?: (appt: {
     id: string;
@@ -523,7 +513,7 @@ function HealthTimelineRow({
             blockVisual="release-from-grade"
             onBlock={() => {
               if (hasBooking) return;
-              emitMarkFree(item, onBlockSlot, onMarkTimeRangeAsFree);
+              emitMarkFree(item, onBlockSlot);
             }}
           />
         ) : null}
@@ -836,15 +826,6 @@ function IconCancelAppointment(props: { 'aria-hidden'?: boolean }) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
       <circle cx="12" cy="12" r="9" />
       <path d="M8.5 8.5l7 7M15.5 8.5l-7 7" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function IconLockSlot(props: { 'aria-hidden'?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" strokeLinecap="round" />
     </svg>
   );
 }

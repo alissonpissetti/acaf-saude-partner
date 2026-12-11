@@ -664,7 +664,7 @@ export function ModalitySchedulePage() {
       if (extra) {
         if (!window.confirm(schedCopy.dayExtraSlotRemoveConfirm)) return;
         toggleDaySlotBlock({ overrideId: extra.id }, true);
-        flash.success(schedCopy.dayMarkedFreeToast);
+        flash.success(schedCopy.dayMarkedFreeToast || 'Horário marcado como livre.');
         return;
       }
 
@@ -700,16 +700,16 @@ export function ModalitySchedulePage() {
               o.slotTemplateId === template.id,
           )
         ) {
-          flash.success(schedCopy.dayAlreadyFreeToast);
+          flash.success(schedCopy.dayAlreadyFreeToast || 'Esta faixa já está livre.');
           return;
         }
         if (!window.confirm(schedCopy.daySlotBlockConfirm)) return;
         toggleDaySlotBlock({ slotTemplateId: template.id }, true);
-        flash.success(schedCopy.dayMarkedFreeToast);
+        flash.success(schedCopy.dayMarkedFreeToast || 'Horário marcado como livre.');
         return;
       }
 
-      flash.success(schedCopy.dayAlreadyFreeToast);
+      flash.success(schedCopy.dayAlreadyFreeToast || 'Esta faixa já está livre.');
     },
     [overrides, reservationDate, templates, flash, schedCopy, toggleDaySlotBlock],
   );
@@ -1142,7 +1142,7 @@ export function ModalitySchedulePage() {
                   onBookSlot={(slot) => openAppointmentModal(slot)}
                   onBlockSlot={(ref) => {
                     toggleDaySlotBlock(ref, true);
-                    flash.success(schedCopy.dayMarkedFreeToast);
+                    flash.success(schedCopy.dayMarkedFreeToast || 'Horário marcado como livre.');
                   }}
                   onUnblockSlot={(ref) => toggleDaySlotBlock(ref, false)}
                   onMarkTimeRangeAsFree={(range) =>

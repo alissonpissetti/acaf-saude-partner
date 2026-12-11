@@ -64,7 +64,7 @@ export function stripExtraOverridesContainedInInterval(
 }
 
 /** Esconde linhas da grade contidas em outra faixa maior no mesmo dia. */
-export function collapseContainedDaySlotRows(date: string, rows: DaySlotRow[]): DaySlotRow[] {
+export function collapseContainedDaySlotRows(_date: string, rows: DaySlotRow[]): DaySlotRow[] {
   const drop = new Set<string>();
   for (const outer of rows) {
     for (const inner of rows) {
