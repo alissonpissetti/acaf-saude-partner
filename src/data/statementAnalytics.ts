@@ -11,6 +11,7 @@ import {
   resolveDailyFeePercentForUnit,
   type PortalFeePolicy,
 } from './platformFeePolicy';
+import { financialStatementPortalCopy } from './portalCopy';
 
 export type StatementPlanRow = {
   connectPlanId: ConnectPlanId;
@@ -67,6 +68,8 @@ export type StatementClosingContext = {
   policy: PortalFeePolicy;
   activeUnitId: string;
   isAllUnits: boolean;
+  /** Portal Movly Saúde: só consultas avulsas (sem planos / assíduos). */
+  healthPortal?: boolean;
 };
 
 function unitByIdMap(units: GymUnit[]): Map<string, GymUnit> {
@@ -188,26 +191,39 @@ export function buildStatementClosingDetail(
   const totalPlatformFee = dailyFee + connectFeeTotal;
   const totalNet = dailyNet + connectPlanNet + connectCorpNet;
 
-  const feeLabels = isAllUnits
-    ? {
-        summary: `médias ponderadas: diárias ${dailyFeeBlend}% · planos ${connectFeeBlend}%`,
-        dailyLine: `${dailyFeeBlend}% (média das unidades)`,
-        connectLine: `${connectFeeBlend}% (média das unidades)`,
-      }
-    : {
-        summary: `diárias ${dailyPctDefault}% · planos ${connectPctForPlans}%`,
-        dailyLine: `${dailyPctDefault}%`,
-        connectLine: `${connectPctForPlans}%`,
-      };
+  const healthPortal = context.healthPortal === true;
 
-  const closingRows: StatementClosingRow[] = [
+  const feeLabels = healthPortal
+    ? isAllUnits
+      ? {
+          summary: `média ponderada: atendimentos marcados ${dailyFeeBlend}%`,
+          dailyLine: `${dailyFeeBlend}% (média dos atendimentos)`,
+          connectLine: '',
+        }
+      : {
+          summary: `atendimentos marcados ${dailyPctDefault}%`,
+          dailyLine: `${dailyPctDefault}%`,
+          connectLine: '',
+        }
+    : isAllUnits
+      ? {
+          summary: `médias ponderadas: diárias ${dailyFeeBlend}% · planos ${connectFeeBlend}%`,
+          dailyLine: `${dailyFeeBlend}% (média das unidades)`,
+          connectLine: `${connectFeeBlend}% (média das unidades)`,
+        }
+      : {
+          summary: `diárias ${dailyPctDefault}% · planos ${connectPctForPlans}%`,
+          dailyLine: `${dailyPctDefault}%`,
+          connectLine: `${connectPctForPlans}%`,
+        };
+
+  const fsCopy = financialStatementPortalCopy;
+
+  const closingRowsAll: StatementClosingRow[] = [
     {
       id: 'daily',
-      label: 'Diárias',
-      detail:
-        dailySales.length > 0
-          ? `${dailySales.length} visita${dailySales.length === 1 ? '' : 's'} no período`
-          : 'Sem vendas de diária',
+      label: fsCopy.dailyClosingLabel,
+      detail: fsCopy.dailyClosingDetail(dailySales.length),
       gross: dailyGross,
       platformFee: dailyFee,
       net: dailyNet,
@@ -234,13 +250,21 @@ export function buildStatementClosingDetail(
     {
       id: 'total',
       label: 'Total do fechamento',
-      gross: totalGross,
-      platformFee: totalPlatformFee,
-      net: totalNet,
-      feePercentApplied: totalGross > 0 ? Math.round((totalPlatformFee / totalGross) * 10000) / 100 : 0,
+      gross: healthPortal ? dailyGross : totalGross,
+      platformFee: healthPortal ? dailyFee : totalPlatformFee,
+      net: healthPortal ? dailyNet : totalNet,
+      feePercentApplied: healthPortal
+        ? dailyPctDefault
+        : totalGross > 0
+          ? Math.round((totalPlatformFee / totalGross) * 10000) / 100
+          : 0,
       emphasis: true,
     },
   ];
+
+  const closingRows = fsCopy.hidePlanClosingRows
+    ? closingRowsAll.filter((r) => r.id === 'daily' || r.id === 'total')
+    : closingRowsAll;
 
   return {
     monthLabel: payout.monthLabel,
@@ -271,10 +295,16 @@ export function statementFeePercentLabel(ctx: StatementClosingContext, payoutsBy
   if (!payoutsByUnit || unitIds.length === 0) {
     const u = umap.get(ctx.activeUnitId);
     const d = resolveDailyFeePercentForUnit(u, policy);
+    if (ctx.healthPortal) {
+      return `atendimentos marcados ${d}%`;
+    }
     const c = resolveConnectFeePercentForUnit(u, policy);
     return `diárias ${d}% · planos ${c}%`;
   }
   const df = weightedDailyFeePercent(payoutsByUnit, unitIds, umap, policy);
+  if (ctx.healthPortal) {
+    return ctx.isAllUnits ? `média ponderada: atendimentos marcados ${df}%` : `atendimentos marcados ${df}%`;
+  }
   const cf = weightedConnectFeePercent(payoutsByUnit, unitIds, umap, policy);
   return `médias ponderadas: diárias ${df}% · planos ${cf}%`;
 }

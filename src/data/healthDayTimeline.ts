@@ -147,10 +147,23 @@ function gapsInWindow(window: TimeInterval, occupied: TimeInterval[]): TimeInter
   return gaps;
 }
 
+const MOVLY_GOOGLE_MIRROR_MARKER =
+  'Horário de atendimento na agenda Movly (disponível para agendamentos)';
+
+function isMirroredMovlyAvailabilityExternal(
+  e: Extract<HealthCalendarEvent, { kind: 'external_busy' }>,
+): boolean {
+  const desc = e.description?.trim() ?? '';
+  if (desc.includes(MOVLY_GOOGLE_MIRROR_MARKER)) return true;
+  return /^Atendimento\s*·/i.test(e.label?.trim() ?? '');
+}
+
 function externalBusyOnDay(events: HealthCalendarEvent[], date: string) {
   return events.filter(
     (e): e is Extract<HealthCalendarEvent, { kind: 'external_busy' }> =>
-      e.kind === 'external_busy' && isoOverlapsCalendarDay(date, e.startAt, e.endAt),
+      e.kind === 'external_busy' &&
+      isoOverlapsCalendarDay(date, e.startAt, e.endAt) &&
+      !isMirroredMovlyAvailabilityExternal(e),
   );
 }
 

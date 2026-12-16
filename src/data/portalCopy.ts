@@ -442,6 +442,59 @@ export const dashboardPortalCopy = IS_HEALTH_PORTAL
       hidePlanStats: false,
     };
 
+export const financialStatementPortalCopy = IS_HEALTH_PORTAL
+  ? {
+      pageSubtitle:
+        'Totais de atendimentos marcados e pagos no app Movly Saúde, sem dedução da taxa da plataforma no extrato. ' +
+        'No saque, aplicamos a taxa vigente por atendimento, conforme Configurações (healthFeePercent) e overrides da rede/unidade.',
+      summaryDailyLabel: 'Atendimentos marcados · valor pago pelos pacientes',
+      hidePlanSummary: true,
+      closingHint:
+        'Detalhamento do período: atendimentos marcados, taxa da plataforma e repasse líquido.',
+      dailyClosingLabel: 'Atendimentos marcados',
+      dailyClosingDetail: (count: number) =>
+        count > 0
+          ? `${count} atendimento${count === 1 ? '' : 's'} marcado${count === 1 ? '' : 's'} no período`
+          : 'Sem atendimentos marcados no período',
+      hidePlanClosingRows: true,
+      hidePlansByTypeSection: true,
+      dailySectionTitle: (count: number) =>
+        `Atendimentos marcados · ${count} lançamento${count === 1 ? '' : 's'}`,
+      dailyTableBuyer: 'Paciente',
+      dailyTableValue: 'Valor do atendimento',
+      dailyEmpty: 'Nenhum atendimento marcado neste mês.',
+      unitBreakdownConsultas: 'Atendimentos marcados',
+      hideUnitPlanColumn: true,
+      timelineConsultas: 'Atendimentos marcados',
+      hideTimelinePlanColumn: true,
+    }
+  : {
+      pageSubtitle:
+        'Totais de diárias (valor da visita) e de planos (aluno + benefício corporativo), sem dedução da ' +
+        'taxa da plataforma no extrato. No saque, aplicamos a taxa vigente por tipo (diárias e planos podem ' +
+        'ter percentuais distintos), conforme Configurações e overrides da rede/unidade — inclusive sobre diárias.',
+      summaryDailyLabel: 'Diárias · valor pago pelos alunos',
+      hidePlanSummary: false,
+      closingHint:
+        'Detalhamento de tudo que compõe este período: diárias, planos, benefício corporativo, taxa da plataforma e repasse líquido.',
+      dailyClosingLabel: 'Diárias',
+      dailyClosingDetail: (count: number) =>
+        count > 0
+          ? `${count} visita${count === 1 ? '' : 's'} no período`
+          : 'Sem vendas de diária',
+      hidePlanClosingRows: false,
+      hidePlansByTypeSection: false,
+      dailySectionTitle: (count: number) =>
+        `Diárias · ${count} lançamento${count === 1 ? '' : 's'}`,
+      dailyTableBuyer: 'Comprador',
+      dailyTableValue: 'Valor da diária',
+      dailyEmpty: 'Nenhuma diária neste mês.',
+      unitBreakdownConsultas: 'Diárias',
+      hideUnitPlanColumn: false,
+      timelineConsultas: 'Diárias',
+      hideTimelinePlanColumn: false,
+    };
+
 export const dailyPassPortalCopy = IS_HEALTH_PORTAL
   ? {
       pageSubtitle:

@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FocusEvent
 import { Link } from 'react-router-dom';
 import { UnitScopeBanner } from '../components/UnitSwitcher';
 import { PixDestinationField } from '../components/PixDestinationField';
-import { platformFeeFromGross } from '../data/connectFees';
-import { portalFeePolicyFromView } from '../data/platformFeePolicy';
+import { createWithdrawal, fetchWithdrawalBalance } from '../api/client';
 import {
   amountFromDigitStream,
   formatBrlInputDigits,
@@ -15,41 +14,22 @@ import {
   payoutMethodSummary,
   type PayoutMethod,
 } from '../data/payoutMethods';
+import { isWithdrawalPending } from '../data/withdrawalEligibility';
 import {
-  computeWithdrawalEligibility,
-  grossFromNet,
-  isWithdrawalPending,
-} from '../data/withdrawalEligibility';
+  EMPTY_WITHDRAWAL_BALANCE,
+  formatDateKeyBr,
+  settlementLabel,
+  type WithdrawalBalance,
+} from '../data/withdrawalBalance';
 import {
   WITHDRAWAL_FLOW_STEP_LABELS,
   withdrawalStatusUi,
   withdrawalStepIndices,
 } from '../data/withdrawalStatus';
-import { scopeSummary } from '../data/unitScope';
 import { useFlash } from '../flashContext';
 import { usePortal } from '../portalContext';
 import { formatBRL } from '../types';
 import './WithdrawalsPage.css';
-
-type WithdrawalRow = {
-  id: string;
-  createdAt: string;
-  amount: number;
-  grossAmount: number;
-  platformFee: number;
-  payoutMethodId: string;
-  note?: string;
-  status: 'registered' | 'processing' | 'paid' | 'cancelled';
-  unitLabel: string;
-};
-
-function loadWithdrawals(): WithdrawalRow[] {
-  return [];
-}
-
-function saveWithdrawals(_rows: WithdrawalRow[]) {
-  /* Saques persistidos na API quando o endpoint estiver disponível. */
-}
 
 function formatTagPlayPercent(rate: number): string {
   return new Intl.NumberFormat('pt-BR', {
@@ -60,9 +40,10 @@ function formatTagPlayPercent(rate: number): string {
 
 export function WithdrawalsPage() {
   const flash = useFlash();
-  const { state, unit, isAllUnits } = usePortal();
+  const { state, isAllUnits } = usePortal();
   const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(() => loadPayoutMethods());
-  const [withdrawals, setWithdrawals] = useState(() => loadWithdrawals());
+  const [balance, setBalance] = useState<WithdrawalBalance>(EMPTY_WITHDRAWAL_BALANCE);
+  const [balanceLoading, setBalanceLoading] = useState(true);
   const [selectedPayoutMethodId, setSelectedPayoutMethodId] = useState(
     () => defaultPayoutMethod(loadPayoutMethods())?.id ?? '',
   );
@@ -81,39 +62,48 @@ export function WithdrawalsPage() {
     });
   }, []);
 
-  const historyUnitIds = isAllUnits ? state.units.map((u) => u.id) : [state.activeUnitId];
+  const scope = isAllUnits ? 'all' : 'single';
 
-  const pendingWithdrawalsGross = useMemo(
-    () =>
-      withdrawals
-        .filter((w) => isWithdrawalPending(w.status))
-        .reduce((a, w) => a + w.grossAmount, 0),
-    [withdrawals],
+  const reloadBalance = async () => {
+    try {
+      setBalance(await fetchWithdrawalBalance(scope));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível carregar o saldo.');
+    } finally {
+      setBalanceLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setBalanceLoading(true);
+    void reloadBalance();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, state.activeUnitId]);
+
+  /** Saques em andamento (pagos e cancelados saem da lista). */
+  const withdrawals = useMemo(
+    () => balance.withdrawals.filter((w) => isWithdrawalPending(w.status)),
+    [balance.withdrawals],
   );
-
-  const eligibility = useMemo(
+  const pendingEntries = useMemo(
     () =>
-      computeWithdrawalEligibility(
-        state.payoutHistoryByUnit,
-        historyUnitIds,
-        pendingWithdrawalsGross,
-        state.units,
-        portalFeePolicyFromView(state),
+      balance.entries.filter(
+        (e) => e.status === 'pending_credit' || e.status === 'pending_payment',
       ),
-    [
-      state.payoutHistoryByUnit,
-      historyUnitIds,
-      pendingWithdrawalsGross,
-      state.units,
-      state.defaultConnectFeePercent,
-      state.defaultDailyFeePercent,
-      state.networkConnectFeePercentOverride,
-      state.networkDailyFeePercentOverride,
-    ],
+    [balance.entries],
   );
+  const releasedFeeRate =
+    balance.releasedGross > 0
+      ? Math.round((balance.releasedPlatformFee / balance.releasedGross) * 10000) / 100
+      : 0;
+  const eligibility = {
+    availableForWithdrawal: balance.available,
+    minWithdrawalAmount: balance.minWithdrawalAmount,
+    maxWithdrawalAmount: balance.available > 0 ? balance.available : null,
+  };
 
   const noPixDestination = payoutMethods.length === 0 || !selectedPayoutMethodId;
-  const formDisabled = eligibility.availableForWithdrawal <= 0 || noPixDestination;
+  const formDisabled = balanceLoading || eligibility.availableForWithdrawal <= 0 || noPixDestination;
 
   const parseAmount = (raw = amountDisplay): number => {
     const digits = raw.replace(/\D/g, '');
@@ -182,30 +172,30 @@ export function WithdrawalsPage() {
     }
 
     setSubmitting(true);
-    const grossAmount = grossFromNet(netAmount, eligibility.platformFeeRateApplied);
-    const row: WithdrawalRow = {
-      id: `w-${Date.now()}`,
-      createdAt: new Date().toISOString(),
+    const method = payoutMethods.find((m) => m.id === payoutMethodId);
+    void createWithdrawal({
       amount: netAmount,
-      grossAmount,
-      platformFee: platformFeeFromGross(grossAmount, eligibility.platformFeeRateApplied),
       payoutMethodId,
+      payoutMethodLabel: method ? payoutMethodSummary(method) : undefined,
       note: note.trim() || undefined,
-      status: 'registered',
-      unitLabel: isAllUnits ? scopeSummary(state) : unit.unitName,
-    };
-    const next = [row, ...withdrawals];
-    setWithdrawals(next);
-    saveWithdrawals(next);
-    setSubmitting(false);
-    resetAmountField();
-    setNote('');
-    flash.success('Saque registrado. Acompanhe o andamento na lista abaixo.');
+      scope,
+    })
+      .then((res) => {
+        setBalance(res.balance);
+        resetAmountField();
+        setNote('');
+        flash.success('Saque registrado. Acompanhe o andamento na lista abaixo.');
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'Não foi possível registrar o saque.');
+        void reloadBalance();
+      })
+      .finally(() => setSubmitting(false));
   };
 
-  const destinationLabel = (methodId: string) => {
+  const destinationLabel = (methodId: string, fallback?: string) => {
     const method = payoutMethods.find((m) => m.id === methodId);
-    return method ? payoutMethodSummary(method) : '—';
+    return method ? payoutMethodSummary(method) : fallback || '—';
   };
 
   return (
@@ -216,9 +206,9 @@ export function WithdrawalsPage() {
         <p className="page-subtitle">
           Solicite repasse via Pix com base no{' '}
           <Link to="/financeiro/extrato">extrato financeiro</Link>. Cadastre destinos em{' '}
-          <Link to="/financeiro/chaves-pix">Chaves Pix</Link>. A taxa da plataforma (média ponderada{' '}
-          {formatTagPlayPercent(eligibility.platformFeeRateApplied)}% neste escopo) já entra no cálculo do
-          saldo disponível.
+          <Link to="/financeiro/chaves-pix">Chaves Pix</Link>. Cada pagamento feito no app fica
+          disponível para saque quando o gateway (Asaas) compensa o valor, já descontada a taxa da
+          plataforma.
         </p>
       </header>
 
@@ -262,41 +252,48 @@ export function WithdrawalsPage() {
             <div className="withdrawals-balance-sheet">
               <div className="withdrawals-sheet-row">
                 <span className="withdrawals-sheet-label">
-                  {eligibility.closedMonthLabels.length > 0
-                    ? 'Meses fechados'
-                    : 'Saldo bruto (confirmado)'}
-                  {eligibility.closedMonthLabels.length > 0 ? (
-                    <span className="withdrawals-sheet-sublabel">
-                      {eligibility.closedMonthLabels.join(' · ')}
-                    </span>
-                  ) : null}
+                  Compensado no gateway (bruto)
+                  <span className="withdrawals-sheet-sublabel">pagamentos já creditados pelo Asaas</span>
                 </span>
-                <span className="withdrawals-sheet-val">{formatBRL(eligibility.grossBalance)}</span>
+                <span className="withdrawals-sheet-val">{formatBRL(balance.releasedGross)}</span>
               </div>
-              {eligibility.platformFeeTotal > 0 ? (
+              {balance.releasedPlatformFee > 0 ? (
                 <div className="withdrawals-sheet-row withdrawals-sheet-row--minus">
                   <span className="withdrawals-sheet-label">
                     Taxa da plataforma
                     <span className="withdrawals-sheet-sublabel">
-                      ({formatTagPlayPercent(eligibility.platformFeeRateApplied)}% sobre o bruto de
-                      vendas)
+                      ({formatTagPlayPercent(releasedFeeRate)}% sobre o bruto compensado)
                     </span>
                   </span>
                   <span className="withdrawals-sheet-val withdrawals-sheet-val--deduct">
-                    {formatBRL(eligibility.platformFeeTotal)}
+                    {formatBRL(balance.releasedPlatformFee)}
                   </span>
                 </div>
               ) : null}
               <div className="withdrawals-sheet-row withdrawals-sheet-row--subtotal">
-                <span className="withdrawals-sheet-label">Líquido após taxa</span>
-                <span className="withdrawals-sheet-val">{formatBRL(eligibility.netAfterFee)}</span>
+                <span className="withdrawals-sheet-label">Líquido liberado</span>
+                <span className="withdrawals-sheet-val">{formatBRL(balance.releasedNet)}</span>
               </div>
-              {eligibility.withdrawalsCommittedGross > 0 ? (
+              {balance.withdrawalsCommitted > 0 ? (
                 <div className="withdrawals-sheet-row withdrawals-sheet-row--minus">
-                  <span className="withdrawals-sheet-label">Saques em andamento</span>
+                  <span className="withdrawals-sheet-label">Saques solicitados ou pagos</span>
                   <span className="withdrawals-sheet-val withdrawals-sheet-val--deduct">
-                    {formatBRL(eligibility.withdrawalsCommittedGross)}
+                    {formatBRL(balance.withdrawalsCommitted)}
                   </span>
+                </div>
+              ) : null}
+              {balance.pendingCount > 0 ? (
+                <div className="withdrawals-sheet-row">
+                  <span className="withdrawals-sheet-label">
+                    A liberar (líquido)
+                    <span className="withdrawals-sheet-sublabel">
+                      {balance.pendingCount} pagamento(s) aguardando compensação
+                      {balance.nextEstimatedCreditDate
+                        ? ` · próxima previsão ${formatDateKeyBr(balance.nextEstimatedCreditDate)}`
+                        : ''}
+                    </span>
+                  </span>
+                  <span className="withdrawals-sheet-val">{formatBRL(balance.pendingNet)}</span>
                 </div>
               ) : null}
             </div>
@@ -317,28 +314,31 @@ export function WithdrawalsPage() {
                 Detalhes técnicos do cálculo
               </summary>
               <div className="withdrawals-balance-more-body">
-                <ul className="withdrawals-balance-more-list">
-                  {eligibility.dailyGross > 0 ? (
-                    <li>
-                      <span>Diárias (bruto no extrato)</span>
-                      <span className="withdrawals-balance-more-val">
-                        {formatBRL(eligibility.dailyGross)}
-                      </span>
-                    </li>
-                  ) : null}
-                  {eligibility.connectGross > 0 ? (
-                    <li>
-                      <span>Planos alunos (bruto no extrato)</span>
-                      <span className="withdrawals-balance-more-val">
-                        {formatBRL(eligibility.connectGross)}
-                      </span>
-                    </li>
-                  ) : null}
-                </ul>
+                {pendingEntries.length > 0 ? (
+                  <ul className="withdrawals-balance-more-list">
+                    {pendingEntries.slice(0, 20).map((e) => (
+                      <li key={e.id}>
+                        <span>
+                          {formatDateKeyBr(e.saleDate)} · {e.holderName} ·{' '}
+                          {settlementLabel({
+                            settlementStatus: e.status,
+                            estimatedCreditDate: e.estimatedCreditDate,
+                            availableAt: e.availableAt,
+                          }).label}
+                        </span>
+                        <span className="withdrawals-balance-more-val">{formatBRL(e.net)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <p className="withdrawals-balance-more-note">
-                  O saldo considera apenas meses com fechamento confirmado no extrato. Saques já pagos
-                  não aparecem na lista e não reduzem o disponível — só solicitações em andamento
-                  reservam saldo.
+                  Cada pagamento do app entra no saldo quando o Asaas confirma a compensação (crédito na
+                  conta). PIX costuma compensar no mesmo dia; cartão de crédito segue a data prevista de
+                  crédito do Asaas. Estornos saem do saldo automaticamente. Saques solicitados reservam o
+                  valor até serem pagos ou cancelados.
+                  {balance.unlinkedCount > 0
+                    ? ` ${balance.unlinkedCount} lançamento(s) do extrato sem cobrança vinculada no gateway (${formatBRL(balance.unlinkedNet)}) não entram no saldo.`
+                    : ''}
                 </p>
               </div>
             </details>
@@ -434,7 +434,7 @@ export function WithdrawalsPage() {
                   const su = withdrawalStatusUi(w.status);
                   return (
                     <tr key={w.id}>
-                      <td>{destinationLabel(w.payoutMethodId)}</td>
+                      <td>{destinationLabel(w.payoutMethodId, w.payoutMethodLabel)}</td>
                       <td>{formatBRL(w.amount)}</td>
                       <td className="withdrawals-status-cell">
                         <span className={`withdrawals-badge withdrawals-badge--${su.variant}`}>

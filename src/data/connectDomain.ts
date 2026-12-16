@@ -14,6 +14,7 @@ export type ConnectDomain = {
   schemaVersion?: number;
   connectFeePercent?: number;
   dailyFeePercent?: number;
+  healthFeePercent?: number;
   connectPlans?: ConnectDomainPlan[];
   modalityCatalog?: string[];
 };
@@ -54,6 +55,13 @@ export function getDailyFeePercent(): number {
     return domainState.dailyFeePercent;
   }
   return getConnectFeePercent();
+}
+
+export function getHealthFeePercent(): number {
+  if (domainState.healthFeePercent != null && Number.isFinite(domainState.healthFeePercent)) {
+    return domainState.healthFeePercent;
+  }
+  return 20;
 }
 
 export function getModalityCatalog(): string[] {

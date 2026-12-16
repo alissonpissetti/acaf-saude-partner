@@ -182,6 +182,15 @@ export type DailyPassSale = {
   net: number;
   /** Preenchido na consolidação multi-unidade. */
   unitId?: string;
+  /** Consulta saúde (app): horário do atendimento (ISO). */
+  appointmentStartAt?: string;
+  appointmentEndAt?: string;
+  professionalName?: string;
+  specialty?: string;
+  /** Compensação Asaas (API): libera saque só quando `available`. */
+  settlementStatus?: 'pending_payment' | 'pending_credit' | 'available' | 'reversed' | 'unlinked';
+  estimatedCreditDate?: string;
+  availableAt?: string;
 };
 
 export type MonthlyPayoutLine = {
@@ -237,6 +246,8 @@ export type PortalViewState = {
   /** Padrão global (Configurações). */
   defaultConnectFeePercent: number;
   defaultDailyFeePercent: number;
+  /** Padrão global Saúde (`healthFeePercent`); no portal Saúde coincide com o repasse de consultas. */
+  defaultHealthFeePercent?: number;
   /** Overrides da rede (admin): % sobre planos / diárias; null = usar padrão global. */
   networkConnectFeePercentOverride: number | null;
   networkDailyFeePercentOverride: number | null;

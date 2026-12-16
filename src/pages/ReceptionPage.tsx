@@ -4,6 +4,7 @@ import {
   approvePendingCheckIn,
   dismissPendingCheckIn,
   fetchPendingCheckIns,
+  validateCheckIn,
   type PendingCheckInRequest,
 } from '../api/client';
 import { checkInTypeLabel } from '../data/helpers';
@@ -30,6 +31,12 @@ export function ReceptionPage() {
   const [lastRefreshAt, setLastRefreshAt] = useState<Date | null>(null);
   const [pendingQueue, setPendingQueue] = useState<PendingCheckInRequest[]>([]);
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
+  const [scanCode, setScanCode] = useState('');
+  const [validateBusy, setValidateBusy] = useState(false);
+  const [validateFeedback, setValidateFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
 
   const todayLabel = useMemo(
     () =>
@@ -74,6 +81,31 @@ export function ReceptionPage() {
     }
   };
 
+  const onValidatePatientCode = async () => {
+    const code = scanCode.trim();
+    if (!code || isAllUnits) return;
+    setValidateBusy(true);
+    setValidateFeedback(null);
+    try {
+      const result = await validateCheckIn(unit.id, code, 'single');
+      if (result.ok) {
+        setValidateFeedback({ ok: true, message: result.message ?? 'Entrada liberada.' });
+        setScanCode('');
+        if (result.portal) applyPortal(result.portal);
+        await refresh();
+      } else {
+        setValidateFeedback({
+          ok: false,
+          message: result.message ?? 'Código não reconhecido.',
+        });
+      }
+    } catch {
+      setValidateFeedback({ ok: false, message: 'Não foi possível validar o código.' });
+    } finally {
+      setValidateBusy(false);
+    }
+  };
+
   const onDismissPending = async (pendingId: string) => {
     setPendingActionId(pendingId);
     try {
@@ -109,10 +141,52 @@ export function ReceptionPage() {
       <header className="reception-hero">
         <h1 className="page-title">Atendimento em tempo real</h1>
         <p className="page-subtitle">
-          O app envia o pedido de entrada; confirme na recepção para liberar o aluno · {unit.unitName}
+          Leia o QR do paciente no app (consulta ou diária) ou cole o código · {unit.unitName}
           {isAllUnits ? ' · escolha a unidade na barra lateral' : ''}
         </p>
       </header>
+
+      {!isAllUnits ? (
+        <div className="card reception-live-card reception-scan-card">
+          <h2 className="section-title">Validar QR do paciente</h2>
+          <p className="reception-live-hint">
+            O associado só mostra o QR na tela do celular. Digite ou cole o código lido (começa
+            com CONS- na consulta) e confirme o atendimento.
+          </p>
+          <div className="reception-scan-row">
+            <input
+              type="text"
+              className="input reception-scan-input"
+              placeholder="Código do QR (ex.: CONS-…)"
+              value={scanCode}
+              onChange={(e) => setScanCode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void onValidatePatientCode();
+              }}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={validateBusy || !scanCode.trim()}
+              onClick={() => void onValidatePatientCode()}
+            >
+              {validateBusy ? 'Validando…' : 'Confirmar atendimento'}
+            </button>
+          </div>
+          {validateFeedback ? (
+            <p
+              className={
+                validateFeedback.ok ? 'reception-scan-feedback ok' : 'reception-scan-feedback err'
+              }
+              role="status"
+            >
+              {validateFeedback.message}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {!isAllUnits && pendingQueue.length > 0 ? (
         <div className="card reception-live-card reception-pending-card">

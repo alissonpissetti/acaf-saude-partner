@@ -1,6 +1,8 @@
 import type { PortalPayload } from '../api/client';
+import { IS_HEALTH_PORTAL } from '../config';
 import type { CheckInLogEntry, GymStudent, MonthlyPayout, UnitScope } from '../types';
 import { aggregatePayouts } from './aggregatePayout';
+import { getHealthFeePercent } from './connectDomain';
 import { dedupeCheckInsByPersonPerDay, sortCheckInsDescending } from './receptionReport';
 
 /** Limite de check-ins enviados ao portal (evita payload excessivo). */
@@ -20,6 +22,7 @@ export type PortalBootstrap = {
   networkName: string;
   defaultConnectFeePercent: number;
   defaultDailyFeePercent: number;
+  defaultHealthFeePercent: number;
   networkConnectFeePercentOverride: number | null;
   networkDailyFeePercentOverride: number | null;
   activeUnitId: string;
@@ -41,6 +44,7 @@ export function buildPortalPayload(bootstrap: PortalBootstrap, unitScope: UnitSc
       networkName: bootstrap.networkName,
       defaultConnectFeePercent: bootstrap.defaultConnectFeePercent,
       defaultDailyFeePercent: bootstrap.defaultDailyFeePercent,
+      defaultHealthFeePercent: bootstrap.defaultHealthFeePercent,
       networkConnectFeePercentOverride: bootstrap.networkConnectFeePercentOverride,
       networkDailyFeePercentOverride: bootstrap.networkDailyFeePercentOverride,
       activeUnitId: bootstrap.activeUnitId,
@@ -68,6 +72,7 @@ export function buildPortalPayload(bootstrap: PortalBootstrap, unitScope: UnitSc
     networkName: bootstrap.networkName,
     defaultConnectFeePercent: bootstrap.defaultConnectFeePercent,
     defaultDailyFeePercent: bootstrap.defaultDailyFeePercent,
+    defaultHealthFeePercent: bootstrap.defaultHealthFeePercent,
     networkConnectFeePercentOverride: bootstrap.networkConnectFeePercentOverride,
     networkDailyFeePercentOverride: bootstrap.networkDailyFeePercentOverride,
     activeUnitId: bootstrap.activeUnitId,
@@ -94,6 +99,11 @@ export function bootstrapFromLegacyPortal(portal: PortalPayload): PortalBootstra
     networkName: portal.networkName,
     defaultConnectFeePercent: portal.defaultConnectFeePercent ?? 20,
     defaultDailyFeePercent: portal.defaultDailyFeePercent ?? portal.defaultConnectFeePercent ?? 20,
+    defaultHealthFeePercent:
+      portal.defaultHealthFeePercent ??
+      (IS_HEALTH_PORTAL
+        ? getHealthFeePercent()
+        : (portal.defaultDailyFeePercent ?? portal.defaultConnectFeePercent ?? 20)),
     networkConnectFeePercentOverride: portal.networkConnectFeePercentOverride ?? null,
     networkDailyFeePercentOverride: portal.networkDailyFeePercentOverride ?? null,
     activeUnitId: portal.activeUnitId,

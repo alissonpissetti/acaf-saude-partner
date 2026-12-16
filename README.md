@@ -11,14 +11,14 @@ npm install
 npm run dev
 ```
 
-- URL padrão: `http://127.0.0.1:5177`
+- URL padrão: `http://127.0.0.1:5217`
 - Variáveis: `VITE_API_PROXY_TARGET` (proxy `/api`), `VITE_MOVLY_VERTICAL=health` (default implícito no build deste app)
 
 ## Onboarding (clínica / profissional)
 
-- **Sem token:** [http://127.0.0.1:5177/onboarding](http://127.0.0.1:5177/onboarding) — recuperação por CNPJ (mesmo fluxo da academia).
-- **Com convite:** `http://127.0.0.1:5177/onboarding/{token}` (o admin gera o link para redes `movlyVertical: health`).
-- Na API, defina `PARTNER_HEALTH_PORTAL_PUBLIC_URL=http://127.0.0.1:5177` no `.env` para os e-mails e o painel admin montarem o link correto.
+- **Sem token:** [http://127.0.0.1:5217/onboarding](http://127.0.0.1:5217/onboarding) — recuperação por CNPJ (mesmo fluxo da academia).
+- **Com convite:** `http://127.0.0.1:5217/onboarding/{token}` (o admin gera o link para redes `movlyVertical: health`).
+- Na API, defina `PARTNER_HEALTH_PORTAL_PUBLIC_URL=http://127.0.0.1:5217` no `.env` para os e-mails e o painel admin montarem o link correto.
 
 ## Operação (MVP)
 

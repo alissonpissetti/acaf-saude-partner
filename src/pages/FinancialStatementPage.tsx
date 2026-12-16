@@ -20,9 +20,62 @@ import {
   resolveConnectFeePercentForUnit,
   resolveDailyFeePercentForUnit,
 } from '../data/platformFeePolicy';
+import { IS_HEALTH_PORTAL } from '../config';
+import { financialStatementPortalCopy } from '../data/portalCopy';
 import { usePortal } from '../portalContext';
-import { connectPlanName, formatBRL } from '../types';
+import { settlementLabel } from '../data/withdrawalBalance';
+import { connectPlanName, formatBRL, type DailyPassSale } from '../types';
 import './FinancialStatementPage.css';
+
+const fsCopy = financialStatementPortalCopy;
+
+const APPOINTMENT_TIME_ZONE = 'America/Sao_Paulo';
+
+function formatHealthSaleAppointmentTime(sale: DailyPassSale): string | null {
+  if (!sale.appointmentStartAt) return null;
+  const start = new Date(sale.appointmentStartAt);
+  if (Number.isNaN(start.getTime())) return null;
+  const timeOpts: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: APPOINTMENT_TIME_ZONE,
+  };
+  const startLabel = start.toLocaleTimeString('pt-BR', timeOpts);
+  if (sale.appointmentEndAt) {
+    const end = new Date(sale.appointmentEndAt);
+    if (!Number.isNaN(end.getTime())) {
+      return `${startLabel}–${end.toLocaleTimeString('pt-BR', timeOpts)}`;
+    }
+  }
+  return startLabel;
+}
+
+function DailySaleBuyerCell({ sale }: { sale: DailyPassSale }) {
+  if (!IS_HEALTH_PORTAL) {
+    return <>{sale.studentName}</>;
+  }
+  const timeLabel = formatHealthSaleAppointmentTime(sale);
+  const professional = sale.professionalName?.trim();
+  const specialty = sale.specialty?.trim();
+  if (!timeLabel && !professional && !specialty) {
+    return <>{sale.studentName}</>;
+  }
+  const professionalLine =
+    professional && specialty
+      ? `${professional} · ${specialty}`
+      : professional || specialty || '';
+  return (
+    <>
+      <strong>{sale.studentName}</strong>
+      {timeLabel ? (
+        <span className="statement-row-detail">Horário: {timeLabel}</span>
+      ) : null}
+      {professionalLine ? (
+        <span className="statement-row-detail">{professionalLine}</span>
+      ) : null}
+    </>
+  );
+}
 
 export function FinancialStatementPage() {
   const { state, unit, isAllUnits } = usePortal();
@@ -128,12 +181,14 @@ export function FinancialStatementPage() {
       policy: portalFeePolicyFromView(state),
       activeUnitId: state.activeUnitId,
       isAllUnits,
+      healthPortal: IS_HEALTH_PORTAL,
     }),
     [
       state.units,
       state.activeUnitId,
       state.defaultConnectFeePercent,
       state.defaultDailyFeePercent,
+      state.defaultHealthFeePercent,
       state.networkConnectFeePercentOverride,
       state.networkDailyFeePercentOverride,
       isAllUnits,
@@ -200,6 +255,14 @@ export function FinancialStatementPage() {
     payout.status === 'paid' ? 'Pago' : payout.status === 'processing' ? 'Em processamento' : 'Em aberto';
 
   const selectedLabel = selectedOption?.monthLabel ?? payout.monthLabel;
+  const summaryGross = IS_HEALTH_PORTAL ? gross.dailyGross : gross.totalGross;
+  const footGross = IS_HEALTH_PORTAL ? closing.totals.dailyGross : closing.totals.totalGross;
+  const footPlatformFee = IS_HEALTH_PORTAL
+    ? (closing.closingRows.find((r) => r.id === 'daily')?.platformFee ?? 0)
+    : closing.totals.totalPlatformFee;
+  const footNet = IS_HEALTH_PORTAL
+    ? (closing.closingRows.find((r) => r.id === 'total')?.net ?? 0)
+    : closing.totals.totalNet;
 
   return (
     <div className="page-stack">
@@ -207,22 +270,17 @@ export function FinancialStatementPage() {
       <header className="statement-header">
         <div>
           <h1 className="page-title">Extrato financeiro</h1>
-          <p className="page-subtitle">
-            Totais de diárias (valor da visita) e de planos (aluno + benefício corporativo), sem dedução da
-            taxa da plataforma no extrato.
-            No saque, aplicamos a taxa vigente por tipo (diárias e planos podem ter percentuais distintos),
-            conforme Configurações e overrides da rede/unidade — inclusive sobre diárias.
-          </p>
+          <p className="page-subtitle">{fsCopy.pageSubtitle}</p>
         </div>
         {monthOptions.length > 0 && (
           <div className="statement-month-picker">
-            <span className="statement-month-label" id="statement-month-label">
+            <label className="statement-month-label" htmlFor="statement-month-select">
               Mês de referência
-            </span>
+            </label>
             <div className="statement-month-controls">
               <button
                 type="button"
-                className="btn btn-secondary statement-month-nav"
+                className="statement-month-nav"
                 aria-label="Mês anterior"
                 disabled={monthIndex <= 0}
                 onClick={() => selectMonth(monthIndex - 1, true)}
@@ -232,7 +290,6 @@ export function FinancialStatementPage() {
               <select
                 id="statement-month-select"
                 className="statement-month-select"
-                aria-labelledby="statement-month-label"
                 value={monthIndex}
                 onChange={(e) => selectMonth(parseInt(e.target.value, 10), true)}
               >
@@ -244,7 +301,7 @@ export function FinancialStatementPage() {
               </select>
               <button
                 type="button"
-                className="btn btn-secondary statement-month-nav"
+                className="statement-month-nav"
                 aria-label="Próximo mês"
                 disabled={monthIndex >= maxIndex}
                 onClick={() => selectMonth(monthIndex + 1, true)}
@@ -269,7 +326,7 @@ export function FinancialStatementPage() {
             ) : null}
           </div>
           <div className="statement-summary-total">
-            <div className="statement-summary-value">{formatBRL(gross.totalGross)}</div>
+            <div className="statement-summary-value">{formatBRL(summaryGross)}</div>
             <div className="page-subtitle">Total bruto no período</div>
           </div>
         </div>
@@ -277,22 +334,21 @@ export function FinancialStatementPage() {
         <div className="stat-grid" style={{ marginTop: 24 }}>
           <div className="stat-card">
             <div className="value">{formatBRL(gross.dailyGross)}</div>
-            <div className="label">Diárias · valor pago pelos alunos</div>
+            <div className="label">{fsCopy.summaryDailyLabel}</div>
           </div>
-          <div className="stat-card">
-            <div className="value">{formatBRL(gross.connectGross)}</div>
-            <div className="label">Planos · valor dos planos</div>
-          </div>
+          {!fsCopy.hidePlanSummary ? (
+            <div className="stat-card">
+              <div className="value">{formatBRL(gross.connectGross)}</div>
+              <div className="label">Planos · valor dos planos</div>
+            </div>
+          ) : null}
         </div>
       </div>
 
       <section ref={detailRef} className="card statement-detail-card" id="statement-detail">
         <div className="statement-detail-head">
           <h2 className="section-title">Fechamento analítico · {selectedLabel}</h2>
-          <p className="page-subtitle statement-detail-hint">
-            Detalhamento de tudo que compõe este período: diárias, planos, benefício corporativo, taxa da plataforma
-            e repasse líquido.
-          </p>
+          <p className="page-subtitle statement-detail-hint">{fsCopy.closingHint}</p>
         </div>
 
         <div className="table-wrap statement-detail-table-wrap">
@@ -324,64 +380,67 @@ export function FinancialStatementPage() {
           </table>
         </div>
 
-        <h3 className="statement-subsection-title">Planos por tipo · {selectedLabel}</h3>
-        <div className="table-wrap statement-detail-table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Plano</th>
-                <th>Assíduos</th>
-                <th>Check-ins</th>
-                <th>Plano aluno</th>
-                <th>Benefício corp.</th>
-                <th>Total bruto</th>
-                <th>Taxa da plataforma ({connectPlanFeePct}%)</th>
-                <th>Repasse</th>
-              </tr>
-            </thead>
-            <tbody>
-              {closing.planRows.length === 0 && (
-                <tr>
-                  <td colSpan={8} style={{ color: 'var(--text-muted)' }}>
-                    Nenhum plano neste período.
-                  </td>
-                </tr>
-              )}
-              {closing.planRows.map((line) => (
-                <tr key={line.connectPlanId}>
-                  <td>{connectPlanName(line.connectPlanId)}</td>
-                  <td>{line.activeMembers}</td>
-                  <td>{line.checkIns}</td>
-                  <td>{formatBRL(line.planPrice)}</td>
-                  <td>{formatBRL(line.corporatePerMember)}</td>
-                  <td>{formatBRL(line.lineGross)}</td>
-                  <td>{formatBRL(line.platformFee)}</td>
-                  <td>{formatBRL(line.lineNet)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {!fsCopy.hidePlansByTypeSection ? (
+          <>
+            <h3 className="statement-subsection-title">Planos por tipo · {selectedLabel}</h3>
+            <div className="table-wrap statement-detail-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Plano</th>
+                    <th>Assíduos</th>
+                    <th>Check-ins</th>
+                    <th>Plano aluno</th>
+                    <th>Benefício corp.</th>
+                    <th>Total bruto</th>
+                    <th>Taxa da plataforma ({connectPlanFeePct}%)</th>
+                    <th>Repasse</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {closing.planRows.length === 0 && (
+                    <tr>
+                      <td colSpan={8} style={{ color: 'var(--text-muted)' }}>
+                        Nenhum plano neste período.
+                      </td>
+                    </tr>
+                  )}
+                  {closing.planRows.map((line) => (
+                    <tr key={line.connectPlanId}>
+                      <td>{connectPlanName(line.connectPlanId)}</td>
+                      <td>{line.activeMembers}</td>
+                      <td>{line.checkIns}</td>
+                      <td>{formatBRL(line.planPrice)}</td>
+                      <td>{formatBRL(line.corporatePerMember)}</td>
+                      <td>{formatBRL(line.lineGross)}</td>
+                      <td>{formatBRL(line.platformFee)}</td>
+                      <td>{formatBRL(line.lineNet)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : null}
 
-        <h3 className="statement-subsection-title">
-          Diárias · {closing.dailySalesCount} lançamento{closing.dailySalesCount === 1 ? '' : 's'}
-        </h3>
+        <h3 className="statement-subsection-title">{fsCopy.dailySectionTitle(closing.dailySalesCount)}</h3>
         <div className="table-wrap statement-detail-table-wrap">
           <table className="data-table">
             <thead>
               <tr>
                 <th>Data</th>
-                <th>Comprador</th>
-                <th>Valor da diária</th>
+                <th>{fsCopy.dailyTableBuyer}</th>
+                <th>{fsCopy.dailyTableValue}</th>
                 <th>Taxa (por venda)</th>
                 <th>Repasse</th>
+                <th title="Saque liberado quando o gateway (Asaas) compensa o pagamento">Compensação</th>
               </tr>
             </thead>
             <tbody>
               {closing.dailySales.length === 0 && (
                 <tr>
-                  <td colSpan={5} style={{ color: 'var(--text-muted)' }}>
-                    Nenhuma diária neste mês.
+                  <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
+                    {fsCopy.dailyEmpty}
                   </td>
                 </tr>
               )}
@@ -395,13 +454,25 @@ export function FinancialStatementPage() {
                 return (
                   <tr key={sale.id}>
                     <td>{new Date(sale.date).toLocaleDateString('pt-BR')}</td>
-                    <td>{sale.studentName}</td>
+                    <td>
+                      <DailySaleBuyerCell sale={sale} />
+                    </td>
                     <td>{formatBRL(sale.gross)}</td>
                     <td>
                       {formatBRL(fee)}
                       <span className="statement-row-detail"> ({pct}%)</span>
                     </td>
                     <td>{formatBRL(net)}</td>
+                    <td>
+                      {(() => {
+                        const st = settlementLabel(sale);
+                        return (
+                          <span className={`statement-settlement statement-settlement--${st.variant}`}>
+                            {st.label}
+                          </span>
+                        );
+                      })()}
+                    </td>
                   </tr>
                 );
               })}
@@ -412,15 +483,15 @@ export function FinancialStatementPage() {
         <div className="statement-detail-foot">
           <div className="statement-detail-foot-item">
             <span>Total bruto</span>
-            <strong>{formatBRL(closing.totals.totalGross)}</strong>
+            <strong>{formatBRL(footGross)}</strong>
           </div>
           <div className="statement-detail-foot-item">
             <span>Taxa da plataforma ({feeSummary})</span>
-            <strong>{formatBRL(closing.totals.totalPlatformFee)}</strong>
+            <strong>{formatBRL(footPlatformFee)}</strong>
           </div>
           <div className="statement-detail-foot-item statement-detail-foot-total">
             <span>Repasse líquido estimado</span>
-            <strong>{formatBRL(closing.totals.totalNet)}</strong>
+            <strong>{formatBRL(footNet)}</strong>
           </div>
         </div>
       </section>
@@ -432,9 +503,9 @@ export function FinancialStatementPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Unidade</th>
-                  <th>Diárias</th>
-                  <th>Planos alunos</th>
+                  <th>{IS_HEALTH_PORTAL ? 'Atendimento' : 'Unidade'}</th>
+                  <th>{fsCopy.unitBreakdownConsultas}</th>
+                  {!fsCopy.hideUnitPlanColumn ? <th>Planos alunos</th> : null}
                   <th>Total</th>
                 </tr>
               </thead>
@@ -447,8 +518,10 @@ export function FinancialStatementPage() {
                     <tr key={u.id}>
                       <td>{u.unitName}</td>
                       <td>{formatBRL(unitGross.dailyGross)}</td>
-                      <td>{formatBRL(unitGross.connectGross)}</td>
-                      <td>{formatBRL(unitGross.totalGross)}</td>
+                      {!fsCopy.hideUnitPlanColumn ? (
+                        <td>{formatBRL(unitGross.connectGross)}</td>
+                      ) : null}
+                      <td>{formatBRL(fsCopy.hideUnitPlanColumn ? unitGross.dailyGross : unitGross.totalGross)}</td>
                     </tr>
                   );
                 })}
@@ -470,8 +543,8 @@ export function FinancialStatementPage() {
               <thead>
                 <tr>
                   <th>Período</th>
-                  <th>Diárias</th>
-                  <th>Planos</th>
+                  <th>{fsCopy.timelineConsultas}</th>
+                  {!fsCopy.hideTimelinePlanColumn ? <th>Planos</th> : null}
                   <th>Total bruto</th>
                   <th>Líquido</th>
                   <th>Status</th>
@@ -499,8 +572,8 @@ export function FinancialStatementPage() {
                     >
                       <td>{row.monthLabel}</td>
                       <td>{formatBRL(row.dailyGross)}</td>
-                      <td>{formatBRL(row.connectGross)}</td>
-                      <td>{formatBRL(row.totalGross)}</td>
+                      {!fsCopy.hideTimelinePlanColumn ? <td>{formatBRL(row.connectGross)}</td> : null}
+                      <td>{formatBRL(fsCopy.hideTimelinePlanColumn ? row.dailyGross : row.totalGross)}</td>
                       <td>{formatBRL(row.totalNet)}</td>
                       <td>
                         <span

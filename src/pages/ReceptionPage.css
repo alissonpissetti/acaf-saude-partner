@@ -14,6 +14,37 @@
   border: 1px solid color-mix(in srgb, var(--accent-strong) 35%, transparent);
 }
 
+.reception-scan-card {
+  gap: 12px;
+}
+
+.reception-scan-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.reception-scan-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+}
+
+.reception-scan-feedback {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.reception-scan-feedback.ok {
+  color: var(--success, #15803d);
+}
+
+.reception-scan-feedback.err {
+  color: var(--danger, #b91c1c);
+}
+
 .reception-pending-item {
   flex-wrap: wrap;
   align-items: center;

@@ -25,7 +25,7 @@ import {
 } from './api/client';
 import type { ConnectPlanId, GymStudent, GymUnit, PortalViewState, UnitPlanSpec, UnitScope } from './types';
 import { gymNetFromGross, monthlyGymRepasseForStudentPlan } from './data/connectFees';
-import { mergeUnitPlanSpecs, setConnectDomain } from './data/connectDomain';
+import { getHealthFeePercent, mergeUnitPlanSpecs, setConnectDomain } from './data/connectDomain';
 import { patchUnitModalities } from './data/unitModalities';
 import { channelLabel, tierLabel } from './data/helpers';
 import { isAllUnitsScope } from './data/unitScope';
@@ -121,6 +121,10 @@ function portalToView(
     networkSocial: portal.networkSocial ?? prev?.networkSocial ?? null,
     defaultConnectFeePercent: defConnect,
     defaultDailyFeePercent: defDaily,
+    defaultHealthFeePercent:
+      portal.defaultHealthFeePercent ??
+      prev?.defaultHealthFeePercent ??
+      (IS_HEALTH_PORTAL ? getHealthFeePercent() : defDaily),
     networkConnectFeePercentOverride:
       portal.networkConnectFeePercentOverride ?? prev?.networkConnectFeePercentOverride ?? null,
     networkDailyFeePercentOverride:
@@ -146,6 +150,7 @@ function emptyPortalState(apiOnline: boolean): PortalViewState {
     networkSocial: null,
     defaultConnectFeePercent: 20,
     defaultDailyFeePercent: 20,
+    defaultHealthFeePercent: 20,
     networkConnectFeePercentOverride: null,
     networkDailyFeePercentOverride: null,
     activeUnitId: '',
@@ -189,11 +194,16 @@ async function loadBootstrapData(): Promise<PortalBootstrap> {
       all.defaultConnectFeePercent ??
       single.defaultConnectFeePercent ??
       defConnect;
+    const defHealth =
+      all.defaultHealthFeePercent ??
+      single.defaultHealthFeePercent ??
+      (IS_HEALTH_PORTAL ? getHealthFeePercent() : defDaily);
     return {
       networkId: all.networkId,
       networkName: all.networkName,
       defaultConnectFeePercent: defConnect,
       defaultDailyFeePercent: defDaily,
+      defaultHealthFeePercent: defHealth,
       networkConnectFeePercentOverride:
         all.networkConnectFeePercentOverride ?? single.networkConnectFeePercentOverride ?? null,
       networkDailyFeePercentOverride:
@@ -242,6 +252,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
               : {}),
             ...(detail.defaultDailyFeePercent != null
               ? { defaultDailyFeePercent: detail.defaultDailyFeePercent }
+              : {}),
+            ...(detail.defaultHealthFeePercent != null
+              ? { defaultHealthFeePercent: detail.defaultHealthFeePercent }
               : {}),
             ...(detail.connectFeePercentOverride !== undefined
               ? { networkConnectFeePercentOverride: detail.connectFeePercentOverride }
@@ -348,6 +361,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
             networkName,
             defaultConnectFeePercent: boot.defaultConnectFeePercent ?? 20,
             defaultDailyFeePercent: boot.defaultDailyFeePercent ?? 20,
+            defaultHealthFeePercent:
+              boot.defaultHealthFeePercent ?? getHealthFeePercent(),
             networkConnectFeePercentOverride: boot.networkConnectFeePercentOverride ?? null,
             networkDailyFeePercentOverride: boot.networkDailyFeePercentOverride ?? null,
             activeUnitId: '',
