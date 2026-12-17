@@ -105,7 +105,7 @@ export function HealthMyProfilePage() {
         specialties,
         publicListing,
       });
-      setClinics(updated.clinics);
+      if (Array.isArray(updated.clinics)) setClinics(updated.clinics);
 
       if (soloUnit) {
         const patched: GymUnit = {

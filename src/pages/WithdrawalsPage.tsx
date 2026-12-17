@@ -92,6 +92,9 @@ export function WithdrawalsPage() {
       ),
     [balance.entries],
   );
+  // API antiga não manda withoutForecast*: cai para as vendas sem cobrança vinculada.
+  const withoutForecastCount = balance.withoutForecastCount ?? balance.unlinkedCount;
+  const withoutForecastNet = balance.withoutForecastNet ?? balance.unlinkedNet;
   const releasedFeeRate =
     balance.releasedGross > 0
       ? Math.round((balance.releasedPlatformFee / balance.releasedGross) * 10000) / 100
@@ -332,12 +335,14 @@ export function WithdrawalsPage() {
                   </ul>
                 ) : null}
                 <p className="withdrawals-balance-more-note">
-                  Cada pagamento do app entra no saldo quando o Asaas confirma a compensação (crédito na
-                  conta). PIX costuma compensar no mesmo dia; cartão de crédito segue a data prevista de
-                  crédito do Asaas. Estornos saem do saldo automaticamente. Saques solicitados reservam o
-                  valor até serem pagos ou cancelados.
-                  {balance.unlinkedCount > 0
-                    ? ` ${balance.unlinkedCount} lançamento(s) do extrato sem cobrança vinculada no gateway (${formatBRL(balance.unlinkedNet)}) não entram no saldo.`
+                  Cada pagamento do app entra no saldo quando o Asaas confirma a compensação e informa a
+                  data de liberação (crédito na conta), a partir dessa data. PIX costuma compensar no mesmo
+                  dia; cartão de crédito segue a data prevista de crédito do Asaas. Pagamentos sem data de
+                  liberação nem previsão de recebimento não entram no saldo nem no extrato. Estornos saem
+                  do saldo automaticamente. Saques solicitados reservam o valor até serem pagos ou
+                  cancelados.
+                  {withoutForecastCount > 0
+                    ? ` ${withoutForecastCount} lançamento(s) sem data de liberação nem previsão de recebimento no gateway (${formatBRL(withoutForecastNet)}) ficaram fora do saldo e do extrato.`
                     : ''}
                 </p>
               </div>

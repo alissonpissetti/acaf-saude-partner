@@ -19,6 +19,13 @@ import {
 } from '../data/modalityOccurrences';
 import { schedulePortalCopy } from '../data/portalCopy';
 import { useFlash } from '../flashContext';
+import { AppointmentAttendanceControls } from './ConsultationCheckIn';
+import type { HealthAppointmentAttendance } from '../data/healthSlotBookings';
+
+/** Consulta realizada (QR) ou já estornada: não pode mais ser cancelada/remarcada. */
+function attendanceIsFinal(a?: HealthAppointmentAttendance): boolean {
+  return a?.status === 'checked_in' || a?.status === 'no_show';
+}
 const copy = schedulePortalCopy;
 
 export type HealthDaySlotRef = {
@@ -99,8 +106,11 @@ export function HealthDayAgendaOverview({
     }
   }
 
-  async function onCancel(id: string) {
-    if (!window.confirm(copy.appointmentCancelConfirm)) return;
+  async function onCancel(id: string, paid = false) {
+    const msg = paid
+      ? `${copy.appointmentCancelConfirm}\n\nConsulta paga pelo app: o pagamento será estornado ao paciente.`
+      : copy.appointmentCancelConfirm;
+    if (!window.confirm(msg)) return;
     await runWithAgendaBusy(async () => {
       try {
         await cancelHealthAppointment(id);
@@ -177,6 +187,7 @@ export function HealthDayAgendaOverview({
                     canCancel={canCancelAppointments}
                     canManageSlots={canManageSlots}
                     onCancel={onCancel}
+                    onAttendanceChanged={() => runWithAgendaBusy(async () => { await onChanged(); })}
                     onBlockSlot={onBlockSlot}
                       onAddSlotToGrade={onAddSlotToGrade}
                       onRescheduleAppointment={
@@ -399,6 +410,7 @@ function HealthTimelineRow({
   canCancel,
   canManageSlots,
   onCancel,
+  onAttendanceChanged,
   onBlockSlot,
   onAddSlotToGrade,
   onRescheduleAppointment,
@@ -409,7 +421,8 @@ function HealthTimelineRow({
   inHourBlock?: boolean;
   canCancel: boolean;
   canManageSlots: boolean;
-  onCancel: (id: string) => void;
+  onCancel: (id: string, paid?: boolean) => void;
+  onAttendanceChanged: () => void | Promise<void>;
   onBlockSlot: (ref: HealthDaySlotRef) => void;
   onAddSlotToGrade?: (range: { startTime: string; endTime: string }) => void;
   onRescheduleAppointment?: (appt: {
@@ -452,8 +465,14 @@ function HealthTimelineRow({
                 {slot.instructorName}
               </p>
             ) : null}
+            <AppointmentAttendanceControls
+              appointmentId={healthBooking.appointmentId}
+              patientName={healthBooking.patientName}
+              attendance={healthBooking.attendance}
+              onConfirmed={onAttendanceChanged}
+            />
           </div>
-          {canCancel ? (
+          {canCancel && !attendanceIsFinal(healthBooking.attendance) ? (
             <AppointmentOperatorActions
               onReschedule={
                 onRescheduleAppointment
@@ -467,7 +486,9 @@ function HealthTimelineRow({
                       })
                   : undefined
               }
-              onCancel={() => void onCancel(healthBooking.appointmentId)}
+              onCancel={() =>
+                void onCancel(healthBooking.appointmentId, healthBooking.attendance?.paid === true)
+              }
             />
           ) : null}
         </>
@@ -569,8 +590,14 @@ function HealthTimelineRow({
               <span className="health-day-timeline-meta"> · {item.specialty}</span>
             ) : null}
           </p>
+          <AppointmentAttendanceControls
+            appointmentId={item.appointmentId}
+            patientName={item.patientName}
+            attendance={item.attendance}
+            onConfirmed={onAttendanceChanged}
+          />
         </div>
-        {canCancel ? (
+        {canCancel && !attendanceIsFinal(item.attendance) ? (
           <AppointmentOperatorActions
             onReschedule={
               onRescheduleAppointment
@@ -584,7 +611,7 @@ function HealthTimelineRow({
                     })
                 : undefined
             }
-            onCancel={() => void onCancel(item.appointmentId)}
+            onCancel={() => void onCancel(item.appointmentId, item.attendance?.paid === true)}
           />
         ) : null}
       </>

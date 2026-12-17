@@ -48,6 +48,12 @@ export type WithdrawalBalance = {
   nextEstimatedCreditDate: string | null;
   unlinkedNet: number;
   unlinkedCount: number;
+  /**
+   * Vendas sem data de liberação e sem previsão de recebimento (inclui sem cobrança vinculada):
+   * nunca entram no saldo e não vêm em `entries` nem no extrato. Opcional para API antiga.
+   */
+  withoutForecastNet?: number;
+  withoutForecastCount?: number;
   reversedNet: number;
   minWithdrawalAmount: number;
   entries: PayoutReleaseEntry[];
@@ -67,6 +73,8 @@ export const EMPTY_WITHDRAWAL_BALANCE: WithdrawalBalance = {
   nextEstimatedCreditDate: null,
   unlinkedNet: 0,
   unlinkedCount: 0,
+  withoutForecastNet: 0,
+  withoutForecastCount: 0,
   reversedNet: 0,
   minWithdrawalAmount: 100,
   entries: [],
@@ -97,7 +105,12 @@ export function settlementLabel(
         variant: 'active',
       };
     case 'pending_payment':
-      return { label: 'Aguardando confirmação do pagamento', variant: 'pending' };
+      return {
+        label: sale.estimatedCreditDate
+          ? 'Aguardando confirmação · previsão ' + formatDateKeyBr(sale.estimatedCreditDate)
+          : 'Aguardando confirmação do pagamento',
+        variant: 'pending',
+      };
     case 'reversed':
       return { label: 'Estornado', variant: 'danger' };
     case 'unlinked':

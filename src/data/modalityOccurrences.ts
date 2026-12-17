@@ -240,6 +240,8 @@ export type HealthSlotBooking = {
   appointmentId: string;
   patientName: string;
   specialty: string;
+  /** Check-in por QR / estorno (consultas da agenda saúde). */
+  attendance?: import('./healthSlotBookings').HealthAppointmentAttendance;
 };
 
 export type DaySlotRow = ModalityOccurrence & {

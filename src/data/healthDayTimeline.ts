@@ -2,6 +2,8 @@ import type { BlockedDaySlot, DaySlotRow } from './modalityOccurrences';
 import type { HealthCalendarEvent } from '../api/healthCalendar';
 import {
   activeHealthAppointments,
+  attendanceFromEvent,
+  type HealthAppointmentAttendance,
   blockedSlotCoveredByAppointment,
   shouldShowStandaloneAppointment,
 } from './healthSlotBookings';
@@ -31,6 +33,7 @@ export type HealthDayTimelineItem =
       patientName: string;
       specialty: string;
       appointmentId: string;
+      attendance?: HealthAppointmentAttendance;
       sortMs: number;
     }
   | {
@@ -321,6 +324,7 @@ export function buildHealthDayTimeline(
       patientName: ev.patientName,
       specialty: ev.specialty,
       appointmentId: ev.id,
+      attendance: attendanceFromEvent(ev),
       sortMs: clip?.startMs ?? new Date(ev.startAt).getTime(),
     });
   }
@@ -472,6 +476,7 @@ function buildHourTimelineItems(
       patientName: ev.patientName,
       specialty: ev.specialty,
       appointmentId: ev.id,
+      attendance: attendanceFromEvent(ev),
       sortMs: clip.startMs,
     });
   }

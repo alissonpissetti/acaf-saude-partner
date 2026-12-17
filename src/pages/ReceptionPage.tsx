@@ -157,7 +157,7 @@ export function ReceptionPage() {
             <input
               type="text"
               className="input reception-scan-input"
-              placeholder="Código do QR (ex.: CONS-…)"
+              placeholder="Código do QR (ex.: CONS-…) ou código abaixo do QR"
               value={scanCode}
               onChange={(e) => setScanCode(e.target.value)}
               onKeyDown={(e) => {

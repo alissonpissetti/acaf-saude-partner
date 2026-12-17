@@ -30,7 +30,13 @@ export type HealthCalendarEvent =
       endAt: string;
       patientName: string;
       specialty: string;
+      /** confirmed | checked_in | no_show | cancelled */
       status: string;
+      /** Consulta paga no app (estorno automático se não houver check-in). */
+      paid?: boolean;
+      /** Janela de leitura do QR (1 h antes do início até 1 h após o fim). */
+      checkInOpensAt?: string;
+      checkInClosesAt?: string;
     }
   | {
       kind: 'external_busy';
@@ -237,6 +243,32 @@ export async function updateHealthAppointment(
   });
   if (!res.ok) throw new Error(await parseApiError(res, 'Não foi possível atualizar o agendamento.'));
   return res.json() as Promise<{ googleCalendarSynced?: boolean }>;
+}
+
+export type HealthAppointmentCheckInResult = {
+  ok: true;
+  alreadyConfirmed: boolean;
+  appointmentId: string;
+  status: 'checked_in';
+  holderName: string;
+  message: string;
+};
+
+/** Atendimento atual: confirma a consulta lendo o QR do paciente (dentro da janela de check-in). */
+export async function checkInHealthAppointment(
+  appointmentId: string,
+  code: string,
+): Promise<HealthAppointmentCheckInResult> {
+  const res = await fetch(
+    apiUrl(`/api/partner/health/calendar/appointments/${appointmentId}/check-in`),
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ code }),
+    },
+  );
+  if (!res.ok) throw new Error(await parseApiError(res, 'Não foi possível confirmar o atendimento.'));
+  return res.json() as Promise<HealthAppointmentCheckInResult>;
 }
 
 export async function cancelHealthAppointment(appointmentId: string): Promise<void> {

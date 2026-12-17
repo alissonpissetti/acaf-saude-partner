@@ -81,6 +81,7 @@ export function mergeHealthAppointmentsIntoDaySlots(
         appointmentId: primary.id,
         patientName: primary.patientName,
         specialty: primary.specialty,
+        attendance: attendanceFromEvent(primary),
       },
     ];
     const booked = row.booked + 1;
@@ -102,6 +103,27 @@ export function appointmentAnchoredToGradeSlot(
 }
 
 type HealthAppt = Extract<HealthCalendarEvent, { kind: 'appointment' }>;
+
+/** Situação do atendimento (check-in por QR / estorno) exibida na agenda. */
+export type HealthAppointmentAttendance = {
+  status: string;
+  paid: boolean;
+  startAt: string;
+  endAt: string;
+  checkInOpensAt?: string;
+  checkInClosesAt?: string;
+};
+
+export function attendanceFromEvent(ev: HealthAppt): HealthAppointmentAttendance {
+  return {
+    status: ev.status,
+    paid: ev.paid === true,
+    startAt: ev.startAt,
+    endAt: ev.endAt,
+    checkInOpensAt: ev.checkInOpensAt,
+    checkInClosesAt: ev.checkInClosesAt,
+  };
+}
 
 export function activeHealthAppointments(
   events: HealthCalendarEvent[],
