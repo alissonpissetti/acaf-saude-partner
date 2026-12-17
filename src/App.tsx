@@ -20,6 +20,7 @@ import { HealthMyProfilePage } from './pages/HealthMyProfilePage';
 import { ClinicProfessionalsPage } from './pages/ClinicProfessionalsPage';
 import { HealthClinicManagerRoute } from './components/HealthClinicManagerRoute';
 import { HealthProfessionalRoute } from './components/HealthProfessionalRoute';
+import { HealthNotStaffOnlyRoute } from './components/HealthNotStaffOnlyRoute';
 import { UnitEditPage } from './pages/UnitEditPage';
 import { NetworkEditPage } from './pages/NetworkEditPage';
 import { HealthVitrineRedirectPage } from './pages/HealthVitrineRedirectPage';
@@ -109,7 +110,14 @@ export default function App() {
           </Protected>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route
+          index
+          element={
+            <HealthNotStaffOnlyRoute>
+              <DashboardPage />
+            </HealthNotStaffOnlyRoute>
+          }
+        />
         <Route path="check-in" element={<ReceptionPage />} />
         <Route path="comercial/planos" element={<Navigate to="/comercial/agenda" replace />} />
         <Route path="comercial/diarias" element={<Navigate to="/comercial/agenda" replace />} />
@@ -141,12 +149,47 @@ export default function App() {
         />
         <Route path="cadastro/vitrine" element={<HealthVitrineRedirectPage />} />
         <Route path="unidades" element={<HealthUnitsListRoute />} />
-        <Route path="unidades/:unitId" element={<UnitEditPage />} />
+        <Route
+          path="unidades/:unitId"
+          element={
+            <HealthNotStaffOnlyRoute>
+              <UnitEditPage />
+            </HealthNotStaffOnlyRoute>
+          }
+        />
         <Route path="dados-cadastrais" element={<LegacyUnitCadastroRedirect />} />
-        <Route path="financeiro/extrato" element={<FinancialStatementPage />} />
-        <Route path="financeiro/previsao" element={<FinancialForecastPage />} />
-        <Route path="financeiro/chaves-pix" element={<PixKeysPage />} />
-        <Route path="financeiro/saques" element={<WithdrawalsPage />} />
+        <Route
+          path="financeiro/extrato"
+          element={
+            <HealthNotStaffOnlyRoute>
+              <FinancialStatementPage />
+            </HealthNotStaffOnlyRoute>
+          }
+        />
+        <Route
+          path="financeiro/previsao"
+          element={
+            <HealthNotStaffOnlyRoute>
+              <FinancialForecastPage />
+            </HealthNotStaffOnlyRoute>
+          }
+        />
+        <Route
+          path="financeiro/chaves-pix"
+          element={
+            <HealthNotStaffOnlyRoute>
+              <PixKeysPage />
+            </HealthNotStaffOnlyRoute>
+          }
+        />
+        <Route
+          path="financeiro/saques"
+          element={
+            <HealthNotStaffOnlyRoute>
+              <WithdrawalsPage />
+            </HealthNotStaffOnlyRoute>
+          }
+        />
         <Route path="atendimento" element={<AtendimentoRedirect />} />
         <Route path="estabelecimento" element={<LegacyRedirect to="/dados-cadastrais" />} />
         <Route path="planos" element={<LegacyRedirect to="/comercial/agenda" />} />

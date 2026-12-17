@@ -18,6 +18,7 @@ import { healthAtendimentoCopy } from './portalCopy';
 import { IS_HEALTH_PORTAL } from '../config';
 import {
   isHealthClinicManager,
+  isHealthClinicStaffOnly,
   isHealthProfessional,
 } from './healthPortalAudience';
 
@@ -52,6 +53,11 @@ const SIDEBAR_MENU_OPERATION: NavBlock[] = [
     items: [{ to: '/comercial/alunos', label: 'Pacientes', icon: 'users', unitOnly: true }],
   },
 ];
+
+/** Secretária: só operação (agenda, atendimento) e pacientes — sem dashboard, cadastro ou financeiro. */
+const SIDEBAR_MENU_STAFF: NavBlock[] = SIDEBAR_MENU_OPERATION.filter(
+  (block) => !(block.kind === 'link' && block.item.to === '/'),
+);
 
 const SIDEBAR_MENU_FINANCE: NavBlock[] = [
   {
@@ -114,6 +120,9 @@ export function menuForHealthAudience(
   session: HealthPartnerSession | null,
   isAllUnits: boolean,
 ): NavBlock[] {
+  if (isHealthClinicStaffOnly(session)) {
+    return filterMenuForUnitScope(SIDEBAR_MENU_STAFF, isAllUnits);
+  }
   const cadastro = buildHealthCadastroBlock(session);
   const blocks: NavBlock[] = [
     ...SIDEBAR_MENU_OPERATION,

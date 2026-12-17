@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { IS_HEALTH_PORTAL } from '../config';
-import { isHealthClinicManager, isHealthProfessional } from '../data/healthPortalAudience';
+import { isHealthClinicTeam, isHealthProfessional } from '../data/healthPortalAudience';
 import { healthAtendimentoCopy } from '../data/portalCopy';
 import { menuForScope } from '../data/sidebarMenu';
 import { usePortal } from '../portalContext';
@@ -51,7 +51,7 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void } = {}) {
     <nav className="sidebar-nav" aria-label="Menu principal">
       {isAllUnits && (
         <p className="sidebar-nav-scope-hint sidebar-expanded-only">
-          {IS_HEALTH_PORTAL && isHealthClinicManager(healthSession)
+          {IS_HEALTH_PORTAL && isHealthClinicTeam(healthSession)
             ? healthAtendimentoCopy.sidebarScopeHintManager
             : IS_HEALTH_PORTAL && isHealthProfessional(healthSession)
               ? healthAtendimentoCopy.sidebarScopeHintProfessional

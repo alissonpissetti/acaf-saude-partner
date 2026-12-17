@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BrandGradients, BrandLogo, BrandMark } from './BrandLogo';
 import { FlashViewport } from './FlashMessage';
 import { IS_HEALTH_PORTAL } from '../config';
-import { isHealthClinicManager } from '../data/healthPortalAudience';
+import { isHealthClinicTeam } from '../data/healthPortalAudience';
 import { healthAtendimentoCopy, healthClinicScopeAllLabel } from '../data/portalCopy';
 import { isUnitOnlyPath } from '../data/sidebarMenu';
 import { usePortal } from '../portalContext';
@@ -98,7 +98,7 @@ export function AppLayout() {
   };
 
   const activeUnitLabel = isAllUnits
-    ? IS_HEALTH_PORTAL && isHealthClinicManager(healthSession)
+    ? IS_HEALTH_PORTAL && isHealthClinicTeam(healthSession)
       ? healthClinicScopeAllLabel(state.units.length)
       : `Toda a rede · ${state.units.length} unidades`
     : state.units.find((u) => u.id === state.activeUnitId)?.unitName ??

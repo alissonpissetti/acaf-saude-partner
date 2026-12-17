@@ -88,6 +88,7 @@ export function PartnerOnboardingPage() {
   const isHealthProfessionalFlow =
     healthTarget === 'solo_professional' || healthTarget === 'clinic_professional';
   const isHealthClinicManagerFlow = healthTarget === 'clinic_manager';
+  const isHealthClinicSecretaryFlow = healthTarget === 'clinic_secretary';
   const healthLegalTermsVariant = resolveHealthLegalTermsVariant(healthTarget);
   const wizardDone = isPartnerOnboardingWizardDone();
   const sessionActive = Boolean(getPartnerToken() && state.loggedIn);
@@ -240,6 +241,9 @@ export function PartnerOnboardingPage() {
     if (!sessionActive || previewLoading || loading) return;
 
     let cancelled = false;
+    // Secretária não assina minuta de parceria (sem passo de termos).
+    if (isHealthClinicSecretaryFlow) return;
+
     void fetchHealthOnboardingTermsAcceptance(healthLegalTermsVariant)
       .then((status) => {
         if (cancelled) return;
@@ -252,7 +256,7 @@ export function PartnerOnboardingPage() {
     return () => {
       cancelled = true;
     };
-  }, [sessionActive, previewLoading, loading, step, healthLegalTermsVariant]);
+  }, [sessionActive, previewLoading, loading, step, healthLegalTermsVariant, isHealthClinicSecretaryFlow]);
 
   if (loading && getPartnerToken() && !sessionActive) {
     return (
@@ -267,6 +271,11 @@ export function PartnerOnboardingPage() {
   }
 
   const finishWizard = async () => {
+    if (isHealthClinicSecretaryFlow) {
+      markPartnerOnboardingWizardDone(progressRefs());
+      navigate('/', { replace: true });
+      return;
+    }
     try {
       const status = await fetchHealthOnboardingTermsAcceptance(healthLegalTermsVariant);
       if (status.required && !status.accepted) {
@@ -403,9 +412,11 @@ export function PartnerOnboardingPage() {
               ? 'Sem o link do convite, identifique a clínica pelo CNPJ. Enviamos um código ao e-mail do responsável para continuar o cadastro inicial.'
               : isHealthProfessionalFlow
                 ? 'Crie seu acesso, aceite os termos e complete seu perfil profissional — sem configurar dados da clínica.'
-                : isHealthClinicManagerFlow
-                  ? 'Gestor da clínica: acesso, termos, dados da rede, convites para profissionais — cada profissional tem onboarding próprio.'
-                  : 'Em poucos passos você cria seu acesso, ajusta a clínica e revisa os profissionais na rede — ou conclui depois no movly.saúde.'}
+                : isHealthClinicSecretaryFlow
+                  ? 'Secretária da clínica: crie seu acesso e use a agenda e os pacientes de todos os profissionais — sem financeiro e sem editar a clínica.'
+                  : isHealthClinicManagerFlow
+                    ? 'Gestor da clínica: acesso, termos, dados da rede, convites para profissionais — cada profissional tem onboarding próprio.'
+                    : 'Em poucos passos você cria seu acesso, ajusta a clínica e revisa os profissionais na rede — ou conclui depois no movly.saúde.'}
           </p>
         </div>
         <div className="login-hero-signature">
@@ -480,7 +491,9 @@ export function PartnerOnboardingPage() {
                   ? 'Seu acesso de profissional'
                   : healthTarget === 'clinic_professional'
                     ? 'Seu acesso na clínica'
-                    : 'Seu acesso ao movly.saúde'}
+                    : isHealthClinicSecretaryFlow
+                      ? 'Seu acesso de secretária'
+                      : 'Seu acesso ao movly.saúde'}
               </h1>
               {preview ? (
                 <p className="login-panel-lead">
@@ -505,6 +518,15 @@ export function PartnerOnboardingPage() {
                             </>
                           ) : null}
                           . Informe seus dados pessoais de login; o perfil profissional vem no próximo passo.
+                        </>
+                      );
+                    }
+                    if (lead.kind === 'clinic_secretary') {
+                      return (
+                        <>
+                          Convite para atuar como <strong>secretária</strong> em <strong>{lead.clinicName}</strong>.
+                          Informe seus dados pessoais de login — você terá acesso à <strong>agenda</strong> e aos{' '}
+                          <strong>pacientes</strong> da clínica.
                         </>
                       );
                     }
@@ -546,10 +568,13 @@ export function PartnerOnboardingPage() {
                     </svg>
                   </div>
                   <div className="onb-callout-body">
-                    <p className="onb-callout-title">Responsável pelo portal</p>
+                    <p className="onb-callout-title">
+                      {isHealthClinicSecretaryFlow ? 'Equipe administrativa' : 'Responsável pelo portal'}
+                    </p>
                     <p className="onb-callout-text">
-                      Proprietário ou gestor que administra a clínica no portal. Os dados da rede e dos profissionais
-                      vêm nos próximos passos (opcionais).
+                      {isHealthClinicSecretaryFlow
+                        ? 'Secretária ou recepção da clínica. Você opera a agenda e os pacientes; financeiro e dados da clínica ficam com o gestor.'
+                        : 'Proprietário ou gestor que administra a clínica no portal. Os dados da rede e dos profissionais vêm nos próximos passos (opcionais).'}
                     </p>
                   </div>
                 </div>
@@ -644,7 +669,24 @@ export function PartnerOnboardingPage() {
             </div>
           ) : null}
 
-          {!showCnpjRecovery && step === 2 && sessionActive && !sessionNetworkMismatch ? (
+          {!showCnpjRecovery && step >= 2 && isHealthClinicSecretaryFlow && sessionActive && !sessionNetworkMismatch ? (
+            <div className="onb-wizard-card">
+              <h1 className="login-panel-title login-panel-title-onboarding">Acesso liberado</h1>
+              <p className="login-panel-lead">
+                Seu login de secretária em <strong>{networkLabel}</strong> está pronto. Você verá a{' '}
+                <strong>agenda</strong> e os <strong>pacientes</strong> de todos os profissionais da clínica.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary login-submit"
+                onClick={() => void finishWizard()}
+              >
+                Ir para a agenda
+              </button>
+            </div>
+          ) : null}
+
+          {!showCnpjRecovery && step === 2 && !isHealthClinicSecretaryFlow && sessionActive && !sessionNetworkMismatch ? (
             <PartnerOnboardingTermsStep
               variant={healthLegalTermsVariant}
               onContinue={() => setStep(3)}

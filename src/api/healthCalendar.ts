@@ -8,6 +8,8 @@ export type HealthCalendarConnection = {
   lastSyncedAt: string | null;
   lastError: string | null;
   showEventTitles: boolean;
+  googleRemindersEnabled?: boolean;
+  googleReminderMinutes?: number;
   googleCalendarId: string | null;
   googleAccountEmail: string | null;
   isPrimaryGoogle?: boolean;
@@ -118,6 +120,18 @@ export async function syncHealthCalendarConnection(connectionId: string): Promis
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error(await parseApiError(res, 'Falha ao sincronizar calendário.'));
+}
+
+export async function updateGoogleCalendarReminders(
+  connectionId: string,
+  body: { enabled?: boolean; minutesBefore?: number },
+): Promise<{ googleRemindersEnabled: boolean; googleReminderMinutes: number }> {
+  const res = await fetch(
+    apiUrl(`/api/partner/health/calendar/connections/${connectionId}/google-reminders`),
+    { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(body) },
+  );
+  if (!res.ok) throw new Error(await parseApiError(res, 'Não foi possível salvar os lembretes.'));
+  return res.json() as Promise<{ googleRemindersEnabled: boolean; googleReminderMinutes: number }>;
 }
 
 export async function deleteHealthCalendarConnection(connectionId: string): Promise<void> {
@@ -277,4 +291,34 @@ export async function cancelHealthAppointment(appointmentId: string): Promise<vo
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error(await parseApiError(res, 'Não foi possível cancelar.'));
+}
+export type ClinicProfessionalGoogleStatus = 'connected' | 'disconnected' | 'error' | 'no_login';
+
+export type ClinicProfessionalCalendarStatus = {
+  linkId: string;
+  professionalId: string;
+  userId: string | null;
+  displayName: string;
+  unitId: string;
+  linkStatus: string;
+  googleStatus: ClinicProfessionalGoogleStatus;
+  googleLastSyncedAt: string | null;
+  googleLastError: string | null;
+};
+
+/** Gestor da clínica: status do Google Agenda dos profissionais vinculados à rede. */
+export async function fetchClinicProfessionalsCalendarStatus(
+  networkId: string,
+): Promise<ClinicProfessionalCalendarStatus[]> {
+  const res = await fetch(
+    apiUrl(
+      `/api/partner/health/clinic/${encodeURIComponent(networkId)}/professionals/calendar-status`,
+    ),
+    { headers: authHeaders() },
+  );
+  if (!res.ok) {
+    throw new Error(await parseApiError(res, 'Não foi possível carregar as agendas dos profissionais.'));
+  }
+  const data = (await res.json()) as { items: ClinicProfessionalCalendarStatus[] };
+  return data.items ?? [];
 }

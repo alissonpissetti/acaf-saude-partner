@@ -1,5 +1,5 @@
 import { IS_HEALTH_PORTAL } from '../config';
-import { isHealthClinicManager } from '../data/healthPortalAudience';
+import { isHealthClinicTeam } from '../data/healthPortalAudience';
 import { healthClinicScopeAllLabel } from '../data/portalCopy';
 import { usePortal } from '../portalContext';
 import './UnitSwitcher.css';
@@ -11,8 +11,17 @@ const ALL_UNITS = '__all__';
  * Substitui o par "Visão do painel" + select, que ocupava metade do menu.
  */
 export function UnitSwitcher() {
-  const { state, selectUnit, setUnitScope, isAllUnits, healthSession } = usePortal();
-  const allowNetworkScope = !IS_HEALTH_PORTAL || isHealthClinicManager(healthSession);
+  const { state, selectUnit, setUnitScope, isAllUnits, healthSession, professionalNameByUnitId } =
+    usePortal();
+  // Profissional: as unidades dele (vínculos) exibem sempre o nome profissional atual,
+  // mesmo que o nome da unidade no cadastro seja de antes da renomeação.
+  const ownProName = healthSession?.professional?.displayName?.trim() ?? '';
+  const ownUnitIds = new Set((healthSession?.activeLinks ?? []).map((l) => l.unitId));
+  const unitLabel = (u: { id: string; unitName: string }) =>
+    (IS_HEALTH_PORTAL && professionalNameByUnitId[u.id]) ||
+    (IS_HEALTH_PORTAL && ownProName && ownUnitIds.has(u.id) ? ownProName : '') ||
+    u.unitName;
+  const allowNetworkScope = !IS_HEALTH_PORTAL || isHealthClinicTeam(healthSession);
   const hasMultipleUnits = allowNetworkScope && state.units.length > 1;
 
   if (!hasMultipleUnits) {
@@ -22,7 +31,7 @@ export function UnitSwitcher() {
     return (
       <div className="unit-switcher unit-switcher--static">
         <span className="unit-switcher-network">{state.networkName}</span>
-        <span className="unit-switcher-value">{unit.unitName}</span>
+        <span className="unit-switcher-value">{unitLabel(unit)}</span>
       </div>
     );
   }
@@ -57,7 +66,7 @@ export function UnitSwitcher() {
           </option>
           {state.units.map((u) => (
             <option key={u.id} value={u.id}>
-              {u.unitName}
+              {unitLabel(u)}
             </option>
           ))}
         </select>

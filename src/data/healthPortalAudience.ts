@@ -4,6 +4,24 @@ export function isHealthClinicManager(session: HealthPartnerSession | null | und
   return Boolean(session?.roles.isClinicManager);
 }
 
+/** Secretária / equipe administrativa (agenda e pacientes da clínica). */
+export function isHealthClinicStaff(session: HealthPartnerSession | null | undefined): boolean {
+  return Boolean(session?.roles.isClinicStaff);
+}
+
+/** Secretária sem gestão, sem perfil profissional e sem unidades diretas — sem financeiro/cadastro. */
+export function isHealthClinicStaffOnly(session: HealthPartnerSession | null | undefined): boolean {
+  return Boolean(session?.roles.isClinicStaffOnly);
+}
+
+/** Gestor ou secretária — enxergam as agendas de todos os profissionais da clínica. */
+export function isHealthClinicTeam(session: HealthPartnerSession | null | undefined): boolean {
+  return isHealthClinicManager(session) || isHealthClinicStaff(session);
+}
+
+/** Rota inicial da secretária (sem dashboard financeiro). */
+export const HEALTH_STAFF_HOME_PATH = '/comercial/agenda';
+
 export function isHealthProfessional(session: HealthPartnerSession | null | undefined): boolean {
   return Boolean(session?.roles.isProfessional);
 }

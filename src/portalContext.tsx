@@ -37,6 +37,7 @@ import {
   partnerLoginWithOtp,
   partnerMe,
   setPartnerSession,
+  setPartnerUser,
   type PartnerLoginResult,
   type PartnerSessionUser,
 } from './api/auth';
@@ -51,6 +52,10 @@ import { IS_HEALTH_PORTAL } from './config';
 import { healthAtendimentoCopy } from './data/portalCopy';
 import { fetchHealthSession, type HealthPartnerSession } from './api/health';
 import { isHealthProfessionalOnly } from './data/healthPortalAudience';
+import {
+  fetchClinicProfessionalsCalendarStatus,
+  type ClinicProfessionalCalendarStatus,
+} from './api/healthCalendar';
 
 type PortalContextValue = {
   state: PortalViewState;
@@ -77,6 +82,13 @@ type PortalContextValue = {
   applyPortal: (portal: PortalPayload) => void;
   applyNetworkDetail: (detail: PartnerNetworkDetail) => void;
   healthSession: HealthPartnerSession | null;
+  /** Gestor da clínica: profissionais da rede com status de agenda (null enquanto não carregado). */
+  clinicProfessionals: ClinicProfessionalCalendarStatus[] | null;
+  /** Nome do profissional por unitId (somente gestor); usado no seletor de unidade. */
+  professionalNameByUnitId: Record<string, string>;
+  reloadClinicProfessionals: () => Promise<void>;
+  /** Atualiza o nome profissional na sessão saúde (ex.: após salvar Meu perfil) sem novo login. */
+  setProfessionalDisplayName: (displayName: string) => void;
 };
 
 const PortalContext = createContext<PortalContextValue | null>(null);
@@ -225,6 +237,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PortalViewState | null>(null);
   const [draftUnit, setDraftUnit] = useState<GymUnit | null>(null);
   const [healthSession, setHealthSession] = useState<HealthPartnerSession | null>(null);
+  const [storedUser, setStoredUser] = useState<PartnerSessionUser | null>(() => getPartnerUser());
+  const [clinicProfessionals, setClinicProfessionals] = useState<
+    ClinicProfessionalCalendarStatus[] | null
+  >(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const bootstrapRef = useRef<PortalBootstrap | null>(null);
@@ -274,6 +290,36 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       applyPortal(buildPortalPayload(boot, scope));
     },
     [applyPortal],
+  );
+
+  const loadClinicProfessionals = useCallback(
+    async (health: HealthPartnerSession | null) => {
+      if (!IS_HEALTH_PORTAL || !(health?.roles.isClinicManager || health?.roles.isClinicStaff)) {
+        setClinicProfessionals(null);
+        return;
+      }
+      const networkIds = [
+        ...new Set([
+          ...(health.clinicManagerNetworkIds ?? []),
+          ...(health.clinicStaffNetworkIds ?? []),
+        ]),
+      ];
+      try {
+        const lists = await Promise.all(
+          networkIds.map((id) => fetchClinicProfessionalsCalendarStatus(id)),
+        );
+        setClinicProfessionals(lists.flat());
+      } catch {
+        /* não bloqueia o portal; seletor volta a usar o nome da unidade */
+        setClinicProfessionals(null);
+      }
+    },
+    [],
+  );
+
+  const reloadClinicProfessionals = useCallback(
+    () => loadClinicProfessionals(healthSession),
+    [loadClinicProfessionals, healthSession],
   );
 
   const refresh = useCallback(async () => {
@@ -326,7 +372,12 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        await partnerMe();
+        const me = await partnerMe();
+        if (me?.user) {
+          // Evita nome/e-mail obsoletos no localStorage (login antigo) após renomear/atualizar cadastro.
+          setPartnerUser(me.user);
+          setStoredUser(getPartnerUser());
+        }
       } catch (e) {
         clearPartnerSession();
         setState(emptyPortalState(true));
@@ -342,20 +393,23 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       } catch {
         setHealthSession(null);
       }
+      void loadClinicProfessionals(health);
 
       const boot = await loadBootstrapData();
       if (!boot.units.length) {
         if (
           IS_HEALTH_PORTAL &&
           health &&
-          (health.roles.isClinicManager || health.roles.isProfessional)
+          (health.roles.isClinicManager ||
+            health.roles.isClinicStaff ||
+            health.roles.isProfessional)
         ) {
           const clinic = health.managedClinics[0];
           const networkId = clinic?.networkId ?? health.professional?.id ?? '';
           const networkName =
             clinic?.networkName ??
             health.professional?.displayName ??
-            (health.roles.isClinicManager ? 'Clínica' : 'Profissional');
+            (health.roles.isClinicManager || health.roles.isClinicStaff ? 'Clínica' : 'Profissional');
           const synthetic: PortalBootstrap = {
             networkId,
             networkName,
@@ -422,7 +476,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       setState(emptyPortalState(true));
       throw new Error(message);
     }
-  }, [applyPortal]);
+  }, [applyPortal, loadClinicProfessionals]);
 
   useEffect(() => {
     void (async () => {
@@ -487,7 +541,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     clearPartnerSession();
     clearPartnerOnboardingWizardDone();
+    setStoredUser(null);
+    setHealthSession(null);
     bootstrapRef.current = null;
+    setClinicProfessionals(null);
     setState(emptyPortalState(true));
     setError(null);
   }, []);
@@ -593,6 +650,34 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     PLACEHOLDER_UNIT;
   const isAllUnits = state?.unitScope === 'all' && (state?.units.length ?? 0) > 1;
 
+  const setProfessionalDisplayName = useCallback((displayName: string) => {
+    const name = displayName.trim();
+    if (!name) return;
+    setHealthSession((prev) =>
+      prev?.professional
+        ? { ...prev, professional: { ...prev.professional, displayName: name } }
+        : prev,
+    );
+  }, []);
+
+  /** Na saúde, o chip da sidebar usa o nome do registro profissional (não o nome do usuário). */
+  const sessionUser = useMemo((): PartnerSessionUser | null => {
+    const user = storedUser ?? getPartnerUser();
+    const proName = healthSession?.professional?.displayName?.trim();
+    if (!user || !IS_HEALTH_PORTAL || !proName) return user;
+    return { ...user, name: proName };
+  }, [healthSession, storedUser]);
+
+  const professionalNameByUnitId = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const row of clinicProfessionals ?? []) {
+      if (row.unitId && row.displayName.trim() && !map[row.unitId]) {
+        map[row.unitId] = row.displayName.trim();
+      }
+    }
+    return map;
+  }, [clinicProfessionals]);
+
   const value = useMemo(
     (): PortalContextValue | null =>
       state
@@ -601,7 +686,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
               ...state,
               loggedIn: Boolean(getPartnerToken()) && state.loggedIn,
             },
-            sessionUser: getPartnerUser(),
+            sessionUser,
             unit,
             loading,
             error,
@@ -622,14 +707,23 @@ export function PortalProvider({ children }: { children: ReactNode }) {
             applyPortal,
             applyNetworkDetail,
             healthSession,
+            clinicProfessionals,
+            professionalNameByUnitId,
+            reloadClinicProfessionals,
+            setProfessionalDisplayName,
           }
         : null,
     [
       state,
+      sessionUser,
+      setProfessionalDisplayName,
       unit,
       loading,
       error,
       healthSession,
+      clinicProfessionals,
+      professionalNameByUnitId,
+      reloadClinicProfessionals,
       loginWithPassword,
       loginWithTokens,
       loginWithOtp,

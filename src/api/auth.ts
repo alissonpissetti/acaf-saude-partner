@@ -38,6 +38,12 @@ export function setPartnerSession(token: string, user: PartnerSessionUser): void
   localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
+/** Atualiza só o usuário salvo (mantém o token), ex.: após /auth/me para evitar dados obsoletos. */
+export function setPartnerUser(user: PartnerSessionUser): void {
+  const prev = getPartnerUser();
+  localStorage.setItem(USER_KEY, JSON.stringify({ ...prev, ...user, source: user.source ?? prev?.source }));
+}
+
 export function getPartnerUser(): PartnerSessionUser | null {
   const raw = localStorage.getItem(USER_KEY);
   if (!raw) return null;
@@ -90,7 +96,11 @@ export type PartnerOnboardingPreview = {
   inviteKind?: 'onboarding' | 'team' | string;
   suggestedPartnerContactName?: string | null;
   suggestedPartnerContactEmail?: string | null;
-  healthInviteTarget?: 'clinic_manager' | 'clinic_professional' | 'solo_professional';
+  healthInviteTarget?:
+    | 'clinic_manager'
+    | 'clinic_secretary'
+    | 'clinic_professional'
+    | 'solo_professional';
   professionalDisplayName?: string | null;
 };
 

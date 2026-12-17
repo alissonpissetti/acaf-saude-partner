@@ -9,8 +9,16 @@ export type HealthPartnerSession = {
     publicListing?: boolean;
   } | null;
   clinicManagerNetworkIds: string[];
+  /** Clínicas em que o usuário é secretária (agenda e pacientes). */
+  clinicStaffNetworkIds?: string[];
   activeLinks: Array<{ id: string; networkId: string; unitId: string; status: string }>;
-  roles: { isProfessional: boolean; isClinicManager: boolean };
+  roles: {
+    isProfessional: boolean;
+    isClinicManager: boolean;
+    isClinicStaff?: boolean;
+    /** Só secretária: sem financeiro, cadastro nem dashboard. */
+    isClinicStaffOnly?: boolean;
+  };
   unitIds: string[];
   managedClinics: Array<{ networkId: string; networkName: string }>;
 };

@@ -25,7 +25,7 @@ function clinicStatusLabel(status: string): string {
 
 export function HealthMyProfilePage() {
   const flash = useFlash();
-  const { healthSession } = usePortal();
+  const { healthSession, setProfessionalDisplayName } = usePortal();
   const managerAlso = isHealthClinicManager(healthSession);
 
   const [loading, setLoading] = useState(true);
@@ -106,6 +106,7 @@ export function HealthMyProfilePage() {
         publicListing,
       });
       if (Array.isArray(updated.clinics)) setClinics(updated.clinics);
+      setProfessionalDisplayName(updated.displayName?.trim() || name);
 
       if (soloUnit) {
         const patched: GymUnit = {

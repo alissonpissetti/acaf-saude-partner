@@ -33,6 +33,7 @@ import {
   type HealthAppointmentPresetSlot,
 } from '../components/HealthAppointmentModal';
 import { HealthCalendarConnectionsCard } from '../components/HealthCalendarConnectionsCard';
+import { HealthClinicProfessionalCalendarsPanel } from '../components/HealthClinicProfessionalCalendarsPanel';
 import {
   AgendaStatsBar,
   HealthDayAgendaOverview,
@@ -49,6 +50,7 @@ import type { GoogleSyncSlotPayload } from '../api/client';
 import { healthMonthCountsByDate, healthMonthMarkersByDate } from '../data/healthCalendarMonth';
 import { IS_HEALTH_PORTAL } from '../config';
 import {
+  isHealthClinicTeam,
   isHealthProfessional,
   professionalMayEditUnit,
 } from '../data/healthPortalAudience';
@@ -376,6 +378,7 @@ export function ModalitySchedulePage() {
   }, [healthAgendaEvents, reservationCounts]);
 
   const showHealthCalendarUi = IS_HEALTH_PORTAL && isHealthProfessional(healthSession);
+  const showClinicCalendarsPanel = IS_HEALTH_PORTAL && isHealthClinicTeam(healthSession);
   const canBookHealthAppointment =
     IS_HEALTH_PORTAL && professionalMayEditUnit(healthSession, unit.id);
 
@@ -1028,6 +1031,7 @@ export function ModalitySchedulePage() {
             {schedCopy.emptySubtitleAfter}
           </p>
         </header>
+        {showClinicCalendarsPanel ? <HealthClinicProfessionalCalendarsPanel /> : null}
       </div>
     );
   }
@@ -1045,6 +1049,8 @@ export function ModalitySchedulePage() {
           {schedCopy.appHint}
         </p>
       ) : null}
+
+      {showClinicCalendarsPanel ? <HealthClinicProfessionalCalendarsPanel /> : null}
 
       {showHealthCalendarUi ? <HealthCalendarConnectionsCard /> : null}
 

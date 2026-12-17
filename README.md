@@ -28,7 +28,7 @@ npm run dev
 
 ## Deploy
 
-- Subdomínio próprio (ex. `parceiro-saude…`) apontando para o build estático deste app.
+- Subdomínio próprio `saude.sejamovly.com` apontando para o build estático deste app.
 - Garantir `api-config.js` / `VITE_API_URL` para a mesma API de produção do parceiro academia.
 - Redes saúde devem ter `movlyVertical: health`; usuários só veem unidades dessa vertical.
 

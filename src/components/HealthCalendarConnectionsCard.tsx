@@ -4,6 +4,7 @@ import {
   fetchHealthCalendarConnections,
   startGoogleCalendarOAuth,
   syncHealthCalendarConnection,
+  updateGoogleCalendarReminders,
   type HealthCalendarConnection,
 } from '../api/healthCalendar';
 import { schedulePortalCopy } from '../data/portalCopy';
@@ -18,6 +19,15 @@ function connectionSummary(rows: HealthCalendarConnection[]): string {
   if (google === 1) return copy.calendarSettingsSummaryOne('Google Agenda');
   return copy.calendarSettingsSummaryMany(google);
 }
+
+const REMINDER_OPTIONS = [
+  { minutes: 5, label: '5 minutos antes' },
+  { minutes: 10, label: '10 minutos antes' },
+  { minutes: 15, label: '15 minutos antes' },
+  { minutes: 30, label: '30 minutos antes' },
+  { minutes: 60, label: '1 hora antes' },
+  { minutes: 1440, label: '1 dia antes' },
+];
 
 function statusLabel(status: string): string {
   if (status === 'active') return 'Ativo';
@@ -168,6 +178,7 @@ export function HealthCalendarConnectionsCard() {
                       onSync={onSync}
                       onDisconnect={onDisconnect}
                     />
+                    <GoogleRemindersSettings row={row} onSaved={reload} />
                   </li>
                 ))}
               </ul>
@@ -244,6 +255,80 @@ function ConnectionActions({
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => void onDisconnect(row.id)}>
         Desconectar
       </button>
+    </div>
+  );
+}
+function GoogleRemindersSettings({
+  row,
+  onSaved,
+}: {
+  row: HealthCalendarConnection;
+  onSaved: () => Promise<void>;
+}) {
+  const flash = useFlash();
+  const [enabled, setEnabled] = useState(row.googleRemindersEnabled ?? false);
+  const [minutes, setMinutes] = useState(row.googleReminderMinutes ?? 10);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setEnabled(row.googleRemindersEnabled ?? false);
+    setMinutes(row.googleReminderMinutes ?? 10);
+  }, [row.googleRemindersEnabled, row.googleReminderMinutes]);
+
+  async function save(next: { enabled: boolean; minutesBefore: number }) {
+    setSaving(true);
+    try {
+      await updateGoogleCalendarReminders(row.id, next);
+      flash.success('Lembretes do Google Agenda atualizados.');
+      await onSaved();
+    } catch (e) {
+      flash.error(e instanceof Error ? e.message : 'Não foi possível salvar os lembretes.');
+      setEnabled(row.googleRemindersEnabled ?? false);
+      setMinutes(row.googleReminderMinutes ?? 10);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="health-calendar-connection-main" style={{ flexBasis: '100%' }}>
+      <strong className="health-calendar-connection-title">Lembretes no Google Agenda</strong>
+      <p className="health-calendar-meta">
+        Avisos (pop-up) nos eventos que o Movly cria no Google: consultas e horários de atendimento.
+        Desligado por padrão.
+      </p>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+        <input
+          type="checkbox"
+          checked={enabled}
+          disabled={saving}
+          onChange={(e) => {
+            setEnabled(e.target.checked);
+            void save({ enabled: e.target.checked, minutesBefore: minutes });
+          }}
+        />
+        Avisar antes dos eventos
+      </label>
+      {enabled ? (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+          Antecedência
+          <select
+            value={minutes}
+            disabled={saving}
+            onChange={(e) => {
+              const m = Number(e.target.value);
+              setMinutes(m);
+              void save({ enabled, minutesBefore: m });
+            }}
+          >
+            {REMINDER_OPTIONS.map((o) => (
+              <option key={o.minutes} value={o.minutes}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
     </div>
   );
 }
